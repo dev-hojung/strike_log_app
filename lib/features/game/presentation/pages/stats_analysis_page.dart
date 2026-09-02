@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/app_logger.dart';
 import '../../data/models/stats_analysis.dart';
 import '../../data/services/stats_api_service.dart';
 
@@ -28,6 +31,9 @@ class _StatsAnalysisPageState extends State<StatsAnalysisPage> {
   StatsSummary? _summary;
   List<CenterStat> _centerStats = const [];
   List<MonthlyAverage> _monthlyAverages = const [];
+
+  /// 스킬 지표는 선택적 섹션. 실패해도 나머지 분석은 그대로 보여준다.
+  SkillStats? _skillStats;
 
   @override
   void initState() {
@@ -59,12 +65,27 @@ class _StatsAnalysisPageState extends State<StatsAnalysisPage> {
         _monthlyAverages = results[2] as List<MonthlyAverage>;
         _isLoading = false;
       });
+
+      // 스킬 지표는 별도로 조회한다. 서버가 아직 이 엔드포인트를 제공하지
+      // 않거나 실패해도 위 분석 화면은 정상 동작해야 하므로 분리했다.
+      unawaited(_fetchSkillStats(userId));
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _errorMessage = '데이터를 불러오지 못했습니다.\n잠시 후 다시 시도해 주세요.';
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _fetchSkillStats(String userId) async {
+    try {
+      final stats = await _service.fetchSkillStats(userId);
+      if (!mounted) return;
+      setState(() => _skillStats = stats);
+    } catch (e) {
+      // 섹션만 숨기고 조용히 넘어간다(화면 전체 실패로 승격하지 않음).
+      AppLogger.info('skill-stats fetch failed: $e');
     }
   }
 
@@ -216,6 +237,11 @@ class _StatsAnalysisPageState extends State<StatsAnalysisPage> {
           const SizedBox(height: 16),
           _buildBallRatioSection(isDark, summary),
           const SizedBox(height: 16),
+          // 스킬 지표는 서버 응답이 온 경우에만 노출.
+          if (_skillStats?.hasData == true) ...[
+            _buildSkillStatsSection(isDark, _skillStats!),
+            const SizedBox(height: 16),
+          ],
           _buildCenterStatsSection(isDark),
           const SizedBox(height: 16),
           _buildInsightsSection(isDark, summary),
@@ -252,6 +278,159 @@ class _StatsAnalysisPageState extends State<StatsAnalysisPage> {
         border: Border.all(color: _borderColor(isDark)),
       ),
       child: child,
+    );
+  }
+
+  // ── 스킬 지표 ─────────────────────────────────────────────────────────────
+
+  /// 볼링 특화 지표. 에버리지만으로 안 보이는 "무엇을 고쳐야 하는지"를 준다.
+  Widget _buildSkillStatsSection(bool isDark, SkillStats s) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle('스킬 지표', isDark),
+        _card(
+          isDark: isDark,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildSpareGauge(
+                isDark,
+                label: '스페어 전환율',
+                caption: '${s.spareConverted}/${s.spareChances} 성공',
+                rate: s.spareConversionRate,
+                color: AppColors.primary,
+              ),
+              const SizedBox(height: 18),
+              _buildSpareGauge(
+                isDark,
+                label: '어려운 스페어',
+                caption: '1구 5핀 이하 · '
+                    '${s.hardSpareConverted}/${s.hardSpareChances} 성공',
+                rate: s.hardSpareConversionRate,
+                color: const Color(0xFFE0964A),
+              ),
+              const SizedBox(height: 20),
+              Divider(color: _borderColor(isDark), height: 1),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildSkillMetric(
+                      isDark,
+                      value: s.firstBallAverage?.toStringAsFixed(1) ?? '-',
+                      label: '1구 평균',
+                    ),
+                  ),
+                  Container(width: 1, height: 34, color: _borderColor(isDark)),
+                  Expanded(
+                    child: _buildSkillMetric(
+                      isDark,
+                      value: '${s.doubles}',
+                      label: '더블',
+                    ),
+                  ),
+                  Container(width: 1, height: 34, color: _borderColor(isDark)),
+                  Expanded(
+                    child: _buildSkillMetric(
+                      isDark,
+                      value: '${s.turkeys}',
+                      label: '터키',
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 전환율 게이지 한 줄. [rate]가 null이면 기회가 없었다는 뜻.
+  Widget _buildSpareGauge(
+    bool isDark, {
+    required String label,
+    required String caption,
+    required double? rate,
+    required Color color,
+  }) {
+    final ratio = ((rate ?? 0) / 100).clamp(0.0, 1.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: _textPrimary(isDark),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    caption,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _textSecondary(isDark),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              rate != null ? '${rate.toStringAsFixed(1)}%' : '기록 없음',
+              style: TextStyle(
+                fontSize: rate != null ? 22 : 14,
+                fontWeight: FontWeight.bold,
+                color: rate != null ? color : _textSecondary(isDark),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: ratio,
+            minHeight: 7,
+            backgroundColor: isDark ? Colors.white10 : Colors.black12,
+            valueColor: AlwaysStoppedAnimation<Color>(color),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSkillMetric(
+    bool isDark, {
+    required String value,
+    required String label,
+  }) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: _textPrimary(isDark),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: TextStyle(fontSize: 12, color: _textSecondary(isDark)),
+        ),
+      ],
     );
   }
 

@@ -165,7 +165,9 @@ class _LoginPageState extends State<LoginPage> {
           unawaited(_prefetchProfile(userId.toString()));
           unawaited(UnreadNotificationsService.instance.refresh());
           // 출석 체크 — 로그인이 곧 앱 접속이므로 streak를 위해 기록.
-          unawaited(BadgesApiService().checkIn().catchError((_) {}));
+          unawaited(BadgesApiService().checkIn().catchError(
+                (e) => AppLogger.info('checkIn failed(login): $e'),
+              ));
         }
 
         if (mounted) {

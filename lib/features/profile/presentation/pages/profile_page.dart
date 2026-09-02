@@ -176,8 +176,10 @@ class _ProfilePageState extends State<ProfilePage> {
     final nickname = _profile?['nickname'] ?? '';
     final email = _profile?['email'] ?? '';
     final profileImageUrl = _profile?['profile_image_url'];
-    final createdAt = _profile?['created_at'] != null
-        ? DateFormat('yyyy년 MM월 dd일').format(DateTime.parse(_profile!['created_at']))
+    final createdAtRaw =
+        DateTime.tryParse(_profile?['created_at']?.toString() ?? '');
+    final createdAt = createdAtRaw != null
+        ? DateFormat('yyyy년 MM월 dd일').format(createdAtRaw)
         : '';
 
     return Scaffold(

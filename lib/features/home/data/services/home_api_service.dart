@@ -39,7 +39,7 @@ class HomeApiService {
         clubAverageScore: (stats['clubAverageScore'] as num?)?.toInt() ?? 0,
         highestScore: stats['highestScore'] ?? 0,
         highestScoreDate: stats['highestScoreDate'] != null
-            ? DateTime.parse(stats['highestScoreDate'].toString())
+            ? DateTime.tryParse(stats['highestScoreDate'].toString())
             : null,
         trendPercentage: monthlyTrend['percentage']?.toDouble(),
         trendStatus: trendStatus,

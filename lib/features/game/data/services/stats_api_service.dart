@@ -37,6 +37,20 @@ class StatsApiService {
     return const [];
   }
 
+  /// 볼링 스킬 지표 (스페어 전환율·1구 평균·더블/터키).
+  /// [months] 미지정 시 전체 기간.
+  Future<SkillStats> fetchSkillStats(String userId, {int? months}) async {
+    final res = await _apiClient.dio.get(
+      '/games/users/$userId/skill-stats',
+      queryParameters: months != null ? {'months': months} : null,
+    );
+    final data = res.data;
+    if (data is Map) {
+      return SkillStats.fromJson(Map<String, dynamic>.from(data));
+    }
+    throw Exception('스킬 지표 응답이 비정상입니다.');
+  }
+
   /// 통계 요약 (최근 [trend]경기 추세 포함).
   Future<StatsSummary> fetchSummary(String userId, {int trend = 20}) async {
     final res = await _apiClient.dio.get(

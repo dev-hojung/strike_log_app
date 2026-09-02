@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../features/game/data/services/game_draft_repository.dart';
 import '../../features/home/presentation/pages/home_dashboard_page.dart';
 import 'auth_token_storage.dart';
+import 'socket_service.dart';
 import 'unread_notifications_service.dart';
 import 'user_profile_cache.dart';
 
@@ -15,6 +16,10 @@ class SessionManager {
 
   /// 세션 관련 모든 로컬 상태를 비운다. 로그아웃 / 401 / 재로그인 직전에 호출.
   static Future<void> clearAll() async {
+    // 실시간 소켓 — 이전 세션 JWT로 연결이 남으면 계정 전환 후에도
+    // 이전 유저의 방 이벤트를 계속 수신하므로 토큰 폐기 전에 끊는다.
+    SocketService().disconnect();
+
     // 토큰 / 프로필 캐시
     await AuthTokenStorage.clear();
     await UserProfileCache.clear();

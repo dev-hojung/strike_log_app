@@ -81,6 +81,10 @@ class _FrameEntryPageState extends State<FrameEntryPage> {
   // 클럽 게임: 소켓 서비스 및 다른 참가자 점수
   final SocketService _socketService = SocketService();
   String _userId = '';
+
+  // 소켓 핸들러 참조 — dispose에서 자신의 것만 해제하기 위해 보관한다.
+  Function(dynamic)? _onRoomStateUpdated;
+  Function(dynamic)? _onGameEnded;
   // 참가자별 총점 {userId: totalScore}
   final Map<String, int> _participantScores = {};
   // 참가자별 통계 {userId: (strikes, spares, opens)} - 순위표 라이브 표시용
@@ -99,7 +103,9 @@ class _FrameEntryPageState extends State<FrameEntryPage> {
   void initState() {
     super.initState();
     if (widget.isClubGame) {
-      _initClubGame();
+      // 리스너는 동기 등록(이벤트 유실 방지), userId만 비동기로 채운다.
+      _registerClubSocketListeners();
+      _loadUserId();
     }
     // 개인 게임 또는 내기 게임이면 결과 화면 도달 전에 광고 미리 로드.
     // 클럽 게임(비내기)은 광고 없음.
@@ -108,17 +114,26 @@ class _FrameEntryPageState extends State<FrameEntryPage> {
     }
   }
 
-  Future<void> _initClubGame() async {
+  /// user_id는 로컬 저장소에서 비동기로 읽는다.
+  /// 이 값이 채워지기 전에는 [_emitScoreUpdate]가 전송을 건너뛴다.
+  Future<void> _loadUserId() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     _userId = prefs.getString('user_id') ?? '';
+  }
 
+  /// 소켓 리스너 등록. initState에서 **동기적으로** 호출해야 한다.
+  /// (await 뒤에 등록하면 그 사이 도착한 gameEnded 등을 놓쳐
+  ///  참가자가 결과 화면으로 이동하지 못한다)
+  void _registerClubSocketListeners() {
     // 참가자 초기 점수 설정
     for (final p in _participants) {
       _participantScores[p['userId']?.toString() ?? ''] = 0;
     }
 
     // 방 상태 업데이트 수신 (점수/통계 변경 포함)
-    _socketService.on('roomStateUpdated', (data) {
+    // dispose에서 이 핸들러만 정확히 해제하기 위해 필드에 보관한다.
+    _onRoomStateUpdated = (data) {
       if (!mounted) return;
       if (data['participants'] == null) return;
       final participants = data['participants'] as Map<String, dynamic>;
@@ -143,12 +158,13 @@ class _FrameEntryPageState extends State<FrameEntryPage> {
           );
         }
       });
-    });
+    };
+    _socketService.on('roomStateUpdated', _onRoomStateUpdated!);
 
     // 내기 게임: 방장이 아닌 참가자가 gameEnded 이벤트를 받아 BetResultPage로 이동
     if (widget.isBetGame) {
       _socketService.off('gameEnded');
-      _socketService.on('gameEnded', (data) {
+      _onGameEnded = (data) {
         if (!mounted || _gameEndedHandled) return;
         // P1-4: 다른 방의 이벤트 무시
         if (widget.roomId != null && data['roomId'] != null && data['roomId'] != widget.roomId) return;
@@ -165,7 +181,8 @@ class _FrameEntryPageState extends State<FrameEntryPage> {
             ),
           ),
         );
-      });
+      };
+      _socketService.on('gameEnded', _onGameEnded!);
     }
   }
 
@@ -178,9 +195,12 @@ class _FrameEntryPageState extends State<FrameEntryPage> {
   void dispose() {
     _frameScrollController.dispose();
     if (widget.isClubGame) {
-      _socketService.off('roomStateUpdated');
-      if (widget.isBetGame) {
-        _socketService.off('gameEnded');
+      // 자신이 등록한 핸들러만 해제 — 다른 화면의 리스너를 지우지 않는다.
+      if (_onRoomStateUpdated != null) {
+        _socketService.off('roomStateUpdated', _onRoomStateUpdated!);
+      }
+      if (_onGameEnded != null) {
+        _socketService.off('gameEnded', _onGameEnded!);
       }
       // 클럽 게임 생명주기 종료 시 서버의 방에서 나가고 소켓 연결을 정리.
       // (ClubGameSummaryPage는 이미 dispose된 상태. popUntil의 마지막 단계)
@@ -216,6 +236,10 @@ class _FrameEntryPageState extends State<FrameEntryPage> {
   /// 소켓으로 점수 + 통계 업데이트 전송
   void _emitScoreUpdate() {
     if (!widget.isClubGame || widget.roomId == null) return;
+    // _userId는 initState의 비동기 초기화로 채워진다. 아직 비어 있는 동안
+    // 전송하면 서버가 빈 키로 점수를 기록해 순위표에서 누락되므로 건너뛴다.
+    // (다음 투구 입력 때 갱신된 총점이 다시 전송된다)
+    if (_userId.isEmpty) return;
     final stats = _computeStats();
     _socketService.sendScoreUpdate(
       roomId: widget.roomId!,
