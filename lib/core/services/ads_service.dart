@@ -34,7 +34,11 @@ class AdsService {
   /// .env의 ADS_ENABLED 토글 — 'true'일 때만 SDK 초기화·로드·표시.
   /// 미설정/false면 모든 광고 동작이 no-op (개발 중 에뮬레이터에서
   /// Play Services dynamite 충돌 회피용).
-  bool get _envEnabled => dotenv.env['ADS_ENABLED']?.toLowerCase() == 'true';
+  /// dotenv가 초기화되지 않은 환경(위젯 테스트 등)에서는 `dotenv.env` 접근이
+  /// NotInitializedError를 던지므로, 미초기화면 광고 비활성으로 간주한다.
+  bool get _envEnabled =>
+      dotenv.isInitialized &&
+      dotenv.env['ADS_ENABLED']?.toLowerCase() == 'true';
 
   /// MobileAds SDK 초기화. idempotent — 중복 호출 safe.
   /// ADS_ENABLED=true가 아니면 no-op으로 종료(개발 중 SDK 자체 로드를 막아

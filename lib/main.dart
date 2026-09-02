@@ -11,6 +11,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/services/ads_service.dart';
 import 'core/services/api_client.dart';
+import 'core/services/app_logger.dart';
 import 'core/services/auth_token_storage.dart';
 import 'core/services/fcm_service.dart';
 import 'core/services/pending_join_requests_service.dart';
@@ -183,7 +184,9 @@ class _BowlingAppState extends State<BowlingApp> with WidgetsBindingObserver {
     unawaited(UnreadNotificationsService.instance.refresh());
     unawaited(PendingJoinRequestsService.instance.refresh());
     // 앱 접속 출석 체크. 실패는 사용자 흐름을 막지 않도록 silent.
-    unawaited(BadgesApiService().checkIn().catchError((_) {}));
+    unawaited(BadgesApiService().checkIn().catchError(
+          (e) => AppLogger.info('checkIn failed(resume): $e'),
+        ));
   }
 
   @override

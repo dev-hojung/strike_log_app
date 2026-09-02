@@ -202,9 +202,18 @@ class SocketService {
     _socket?.on(event, handler);
   }
 
-  /// 이벤트 리스너 해제
-  void off(String event) {
-    _socket?.off(event);
+  /// 이벤트 리스너 해제.
+  ///
+  /// [handler]를 주면 해당 핸들러만 제거하고, 생략하면 이 이벤트의 **모든**
+  /// 리스너를 제거한다. 여러 화면이 같은 이벤트를 구독할 때(예: 방 화면 →
+  /// 점수 입력 화면 전환) 생략형을 쓰면 남아 있어야 할 리스너까지 지워지므로,
+  /// 화면 dispose에서는 자신이 등록한 핸들러를 넘기는 편이 안전하다.
+  void off(String event, [Function(dynamic)? handler]) {
+    if (handler != null) {
+      _socket?.off(event, handler);
+    } else {
+      _socket?.off(event);
+    }
   }
 
   /// 소켓 연결 해제

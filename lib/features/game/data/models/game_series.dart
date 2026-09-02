@@ -69,12 +69,12 @@ class GameSeries {
       id: (json['id'] as num).toInt(),
       userId: json['user_id']?.toString() ?? '',
       targetGameCount: (json['target_game_count'] as num?)?.toInt() ?? 0,
-      startedAt: startedAt is String
-          ? DateTime.parse(startedAt).toLocal()
-          : DateTime.now(),
-      completedAt: completedAt is String
-          ? DateTime.parse(completedAt).toLocal()
-          : null,
+      startedAt: (startedAt is String ? DateTime.tryParse(startedAt) : null)
+              ?.toLocal() ??
+          DateTime.now(),
+      completedAt:
+          (completedAt is String ? DateTime.tryParse(completedAt) : null)
+              ?.toLocal(),
       gameCount: (json['game_count'] as num?)?.toInt() ?? games.length,
       totalScore: (json['total_score'] as num?)?.toInt() ?? 0,
       averageScore: (json['average_score'] as num?)?.toDouble() ?? 0,
@@ -108,16 +108,14 @@ class SeriesGame {
 
   factory SeriesGame.fromJson(Map<String, dynamic> json) {
     DateTime? parseUtc(dynamic v) =>
-        v is String ? DateTime.parse(v).toLocal() : null;
+        v is String ? DateTime.tryParse(v)?.toLocal() : null;
 
     final statsRaw = json['stats'];
     return SeriesGame(
       id: (json['id'] as num).toInt(),
       seriesIndex: (json['series_index'] as num?)?.toInt(),
       totalScore: (json['total_score'] as num?)?.toInt() ?? 0,
-      playDate: json['play_date'] is String
-          ? DateTime.parse(json['play_date']).toLocal()
-          : DateTime.now(),
+      playDate: parseUtc(json['play_date']) ?? DateTime.now(),
       startedAt: parseUtc(json['started_at']),
       endedAt: parseUtc(json['ended_at']),
       stats: statsRaw is Map

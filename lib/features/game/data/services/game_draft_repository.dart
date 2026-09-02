@@ -15,10 +15,21 @@ class GameDraftRepository {
     if (raw == null || raw.isEmpty) return [];
     try {
       final list = jsonDecode(raw) as List<dynamic>;
-      return list
-          .whereType<Map<String, dynamic>>()
-          .map((e) => GameDraft.fromJson(e))
-          .toList();
+      // 항목 단위 방어: 한 건이 손상돼도 나머지 정상 드래프트는 살린다.
+      // (전체를 corrupt 처리하면 저장 대기 중인 다른 경기까지 유실된다)
+      final drafts = <GameDraft>[];
+      for (final e in list.whereType<Map<String, dynamic>>()) {
+        try {
+          drafts.add(GameDraft.fromJson(e));
+        } catch (e, st) {
+          AppLogger.captureError(
+            e,
+            stackTrace: st,
+            context: 'gameDraftRepository.parseItemSkipped',
+          );
+        }
+      }
+      return drafts;
     } catch (e, st) {
       // JSON 손상 시: 덮어쓰기 대신 백업 키로 옮겨 원본 보존.
       // 이후 사용자/개발자가 직접 복구할 수 있도록.
@@ -81,7 +92,9 @@ class GameDraft {
 
   factory GameDraft.fromJson(Map<String, dynamic> json) => GameDraft(
         id: json['id']?.toString() ?? '',
-        payload: Map<String, dynamic>.from(json['payload'] as Map),
+        payload: json['payload'] is Map
+            ? Map<String, dynamic>.from(json['payload'] as Map)
+            : <String, dynamic>{},
         failedAt: DateTime.tryParse(json['failedAt']?.toString() ?? '') ??
             DateTime.now(),
       );

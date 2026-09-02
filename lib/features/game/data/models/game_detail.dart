@@ -133,10 +133,11 @@ class RecentGame {
     return RecentGame(
       id: (json['id'] as num).toInt(),
       totalScore: (json['total_score'] as num?)?.toInt() ?? 0,
-      playDate: DateTime.parse(json['play_date'] as String),
+      playDate: DateTime.tryParse(json['play_date']?.toString() ?? '') ??
+          DateTime.now(),
       // DB의 created_at은 UTC로 저장되므로 .toLocal()로 사용자 타임존 변환
       createdAt: createdRaw is String
-          ? DateTime.parse(createdRaw).toLocal()
+          ? DateTime.tryParse(createdRaw)?.toLocal()
           : null,
       location: json['location'],
       seriesId: (json['series_id'] as num?)?.toInt(),
