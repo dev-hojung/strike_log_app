@@ -22,12 +22,14 @@
 - `data/bowling_scorer.dart` — 순수 점수 계산 모듈 (`totalScore`, `cumulativeScores`, `longestStrikeStreak`, `computeStats`)
 - `data/models/game_detail.dart` — 게임 상세
 - `data/models/game_series.dart` — 시리즈 메타
+- `data/models/stats_analysis.dart` — 기록 분석용 (`StatsSummary`, `CenterStat`, `MonthlyAverage`, `SkillStats`)
 
 ## 서비스
 - `GameApiService` — 게임 목록·통계·상세 조회
 - `SeriesApiService` — 시리즈 라이프사이클
 - `GameSaveService` — 게임 저장 + 자동 재시도(3회) + `GameSaveResult.newlyEarnedBadges` 응답 추출
 - `GameDraftRepository` — 네트워크 실패 시 로컬 드래프트 보관 (SharedPreferences)
+- `StatsApiService` — 기록 분석 화면용 (볼링장별·월별·요약·스킬 지표)
 
 ## 백엔드 엔드포인트
 | Method | Path | 용도 |
@@ -37,6 +39,9 @@
 | GET    | `/games/users/:user_id/statistics`            | 평균/최고/최근10 |
 | GET    | `/games/users/:user_id/recent`                | 최근 게임 1건 |
 | GET    | `/games/users/:user_id/monthly-frame-stats`   | 이번 달 스트라이크/스페어/오픈 |
+| GET    | `/games/users/:user_id/center-stats`          | 볼링장별 통계 |
+| GET    | `/games/users/:user_id/monthly-averages`      | 월별 평균 |
+| GET    | `/games/users/:user_id/skill-stats`           | 스킬 지표 (스페어 전환율·1구 평균·더블/터키) — **선택 섹션**: 실패 시 해당 카드만 숨김 |
 | GET    | `/games/:id/detail`                           | 게임 상세 |
 | GET    | `/games/club/:room_id`                        | 클럽 게임 방 전원 |
 | POST   | `/game-series`                                | 시리즈 시작 |

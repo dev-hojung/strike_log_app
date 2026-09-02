@@ -6,6 +6,63 @@
 /// - GET /games/users/:id/statistics?trend= → StatsSummary (recentTrend 포함)
 library;
 
+/// 볼링 스킬 지표. 프레임 원본 투구로 서버가 집계한다.
+///
+/// 비율 값은 기회가 0이면 null (표시 측에서 "기록 없음" 처리).
+class SkillStats {
+  const SkillStats({
+    required this.gameCount,
+    required this.spareChances,
+    required this.spareConverted,
+    this.spareConversionRate,
+    required this.hardSpareChances,
+    required this.hardSpareConverted,
+    this.hardSpareConversionRate,
+    this.firstBallAverage,
+    required this.doubles,
+    required this.turkeys,
+  });
+
+  final int gameCount;
+
+  /// 스페어 시도 = 1구가 스트라이크가 아닌 프레임 수.
+  final int spareChances;
+  final int spareConverted;
+
+  /// 스페어 전환율(%). 볼러가 에버리지 다음으로 보는 핵심 지표.
+  final double? spareConversionRate;
+
+  /// 1구 5핀 이하(= 5개 이상 남은) 어려운 상황.
+  final int hardSpareChances;
+  final int hardSpareConverted;
+  final double? hardSpareConversionRate;
+
+  /// 1구 평균 핀 수(스트라이크 포함).
+  final double? firstBallAverage;
+
+  /// 연속 스트라이크 2회/3회 발생 횟수.
+  final int doubles;
+  final int turkeys;
+
+  bool get hasData => gameCount > 0;
+
+  factory SkillStats.fromJson(Map<String, dynamic> json) {
+    double? rate(dynamic v) => (v as num?)?.toDouble();
+    return SkillStats(
+      gameCount: (json['gameCount'] as num?)?.toInt() ?? 0,
+      spareChances: (json['spareChances'] as num?)?.toInt() ?? 0,
+      spareConverted: (json['spareConverted'] as num?)?.toInt() ?? 0,
+      spareConversionRate: rate(json['spareConversionRate']),
+      hardSpareChances: (json['hardSpareChances'] as num?)?.toInt() ?? 0,
+      hardSpareConverted: (json['hardSpareConverted'] as num?)?.toInt() ?? 0,
+      hardSpareConversionRate: rate(json['hardSpareConversionRate']),
+      firstBallAverage: rate(json['firstBallAverage']),
+      doubles: (json['doubles'] as num?)?.toInt() ?? 0,
+      turkeys: (json['turkeys'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 /// 볼링장별 통계 1건.
 class CenterStat {
   const CenterStat({
