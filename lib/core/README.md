@@ -21,6 +21,39 @@ features 간 공유되는 인프라(HTTP/소켓/인증/캐시/로깅/에러/위�
 | `fcm_service.dart`             | FCM 초기화 + 토큰 동기화 + 포어/백그라운드 메시지 처리 + 인앱 라우팅 (타입별 분기) |
 | `share_capture.dart`           | RepaintBoundary 캡처 + share_plus 공유 |
 | `app_logger.dart`              | Sentry 통합 (`captureError`, `info`) |
+| `ads_service.dart`             | AdMob 싱글톤: UMP 동의 → ATT → SDK 초기화, 전면(`maybeShowInterstitial(placement)`), 배너 ID, 광고 이벤트 로그. debug/profile은 항상 Google 테스트 ID. `.env` `ADS_ENABLED=true`일 때만 동작 |
+| `ad_policy.dart`               | 광고 정책 게이트(Bounce Tower와 동일 규격): 첫 세션 전면 금지, 광고 닫힘 후 최소 180초, 미로드 시 대기 없이 skip, 세션=콜드 스타트 또는 백그라운드 30분+. 저장 키 `ad_session_count`/`ad_last_background_at`/`ad_last_fullscreen_closed_at` |
+
+### 광고 노출 지점 (업무 #18)
+| 지점 | placement | 조건 |
+|---|---|---|
+| 게임 저장 성공 후(`GameSummaryPage`) | `game_save` | AdPolicy 통과 시. 저장 실패 시 호출 안 함 |
+| 내기 게임 생성/참여(`GameRoomPage`) | `bet_start` | AdPolicy 통과 시 (대표 검토 필요: 작업 완료 시점이 아님) |
+| 하단 배너(홈·기록 탭) | `main_tab` | release 배너 ID가 비어 있으면 미표시. 점수 입력 화면에는 없음 |
+
+## services/analytics/ — 퍼널 계측 (업무 #42)
+Firebase Analytics(무료). 서버 집계 없음.
+| 파일 | 역할 |
+|---|---|
+| `analytics_service.dart` | 싱글톤. **허용 목록** 이벤트·파라미터·화면·사용자 속성만 전송, 문자열 값은 코드값(`[a-z0-9_<+-]`, ≤20자)만 → 이메일·닉네임·점수·ID 차단. `setUserId` 없음. debug/profile은 수집 끔(`--dart-define=ANALYTICS_DEBUG=true`일 때만 켬) |
+| `funnel_tracker.dart` | `is_first`·`repeat_record_7d` 판정. 로컬 키 `funnel_*`. 첫 게임 후보만 기존 `/games/users/:id/statistics`로 서버 게임 수 확인(새 API 없음). 원칙: 누락 허용·중복 금지 |
+
+| 이벤트 | 발생 지점 | 파라미터 |
+|---|---|---|
+| `sign_up` | `SignupPage` 가입 API 성공 | `method=email` |
+| `login` | `LoginPage` 직접 로그인 성공 (자동 로그인 제외) | `method=email` |
+| `game_start` | `FrameEntryPage` 첫 투구 입력 (게임당 1회) | `mode`, `is_first` |
+| `game_complete` | `GameSummaryPage`/`ClubGameSummaryPage` 저장 성공 (드래프트 재전송 제외) | `mode`, `is_first`, `input_duration_bucket` |
+| `repeat_record_7d` | 첫 완료 후 168시간 안 다음 완료 (평생 1회) | `days_since_first` |
+| `club_create_request` | `CreateClubPage` 생성 **신청** 성공 (관리자 승인제). 확정 지표 아님 | — |
+| `club_join_request` | `ClubJoinPage` 가입 **신청** 성공 (운영진 승인제). 확정 지표 아님 | `via=search` |
+| `club_create` | 생성 **확정**: `/groups/me`에 내가 클럽장(`leader_id`)인 클럽이 새로 보일 때 | — |
+| `club_join` | 가입 **확정**: `/groups/me`에 새 클럽이 보일 때 (승인제 승인·코드 즉시 가입 모두) | `via`=`search`/`code`/`other` |
+- 확정 판정은 `FunnelTracker.reconcileClubs` 한 곳: 홈 대시보드·클럽 탭의 `/groups/me` 응답을 로컬 `funnel_known_club_ids`(기기 밖으로 안 나감)와 비교. 첫 조회는 기준선만 저장(기존 클럽 미집계), 다른 계정 로그인 시 기준선 초기화, 동시 호출 직렬화. 코드 가입은 성공 직후 `/groups/me`를 1번 더 조회해 즉시 반영.
+- GA4 퍼널에는 **확정 이벤트(`club_create`/`club_join`)만** 쓴다. 신청 이벤트는 "신청→확정 전환율" 보조 지표로만 본다.
+- 사용자 속성 `has_club`(yes/no): 위 판정 때 함께 갱신.
+- debug/profile 빌드는 가드 통과 후 페이로드를 `[Analytics] event …` / `screen_view …` / `user_property …` 로그로 출력(QA 확인용).
+- 화면 이름: `AnalyticsScreens.all` 참고. 자동 screen_view·Analytics 광고 ID 수집·광고 개인화 신호는 Manifest/Info.plist에서 끔.
 
 ## errors/
 - `api_error.dart` — `ApiErrorType` enum (network/timeout/server/client/unauthorized/unknown), `ApiError` 클래스 + `isRetryable`
@@ -29,6 +62,8 @@ features 간 공유되는 인프라(HTTP/소켓/인증/캐시/로깅/에러/위�
 ## widgets/
 - `main_container.dart` — 로그인 후 하단 네비 허브 (Home/History/Groups/Profile)
 - `error_retry_view.dart` — 인라인 에러 + 재시도 카드 (타입별 아이콘·컬러, `isRetryable`일 때만 버튼)
+- `ad_banner_slot.dart` — 하단 배너 슬롯(16dp 간격 + 1dp 구분선 + 50dp). 로드 실패 시 접힘
+- `ad_diagnostics_page.dart` — 광고 진단(debug/profile 전용, 프로필 AppBar 🐞). 게이트 상태·디버그 옵션·최근 이벤트 50건
 
 ## 사용 패턴
 ```dart

@@ -3,6 +3,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/analytics/analytics_service.dart';
+import '../../../../core/services/analytics/funnel_tracker.dart';
 import '../../../../core/services/socket_service.dart';
 import '../../../badges/presentation/widgets/new_badges_dialog.dart';
 import '../../../home/presentation/pages/home_dashboard_page.dart';
@@ -87,7 +89,8 @@ class _ClubGameSummaryPageState extends State<ClubGameSummaryPage> {
   @override
   void initState() {
     super.initState();
-    _scores = Map<String, int>.from(widget.participantScores);
+    AnalyticsService.instance.logScreen(AnalyticsScreens.clubGameResult);
+    _scores =Map<String, int>.from(widget.participantScores);
     _scores[widget.userId] = widget.totalScore;
     _stats = Map<String, ({int strikes, int spares, int opens})>.from(
       widget.participantStats,
@@ -273,6 +276,11 @@ class _ClubGameSummaryPageState extends State<ClubGameSummaryPage> {
 
         if (result.success) {
           _isSaved = true;
+          // 퍼널: 저장 성공 1회.
+          FunnelTracker.instance.logGameComplete(
+            mode: widget.isBetGame ? 'bet' : 'club',
+            startedAt: widget.gameStartedAt,
+          );
           await NewBadgesDialog.showIfAny(context, result.newlyEarnedBadges);
           if (!mounted) return;
           // 내기 게임 방장: 저장 완료 후 finishGame 이벤트 emit → 전원 BetResultPage로 이동

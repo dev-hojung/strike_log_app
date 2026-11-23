@@ -97,6 +97,7 @@ class _GameRoomPageState extends State<GameRoomPage> {
         UserProfileCache.cached?['is_platform_admin'] == true;
     AdsService.instance.maybeShowInterstitial(
       isPlatformAdmin: isPlatformAdmin,
+      placement: 'bet_start',
       onClose: () {},
     );
   }

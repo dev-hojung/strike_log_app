@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../features/home/presentation/pages/home_dashboard_page.dart';
 import '../../features/group/presentation/pages/my_groups_page.dart';
+import '../services/ads_service.dart';
+import '../services/analytics/analytics_service.dart';
 import '../services/pending_join_requests_service.dart';
+import 'ad_banner_slot.dart';
 import '../../features/game/presentation/pages/game_mode_page.dart';
 import '../../features/game/presentation/pages/game_history_page.dart';
 import '../../features/game/data/services/game_draft_repository.dart';
@@ -37,6 +40,7 @@ class MainContainerState extends State<MainContainer> with RouteAware {
   @override
   void initState() {
     super.initState();
+    _logTabScreen(_selectedIndex);
     // 앱 진입 시 미저장 경기 드래프트 자동 재시도.
     // UI 완전 렌더 이후 실행해 ScaffoldMessenger에 접근 가능하도록 addPostFrameCallback 사용.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -71,6 +75,13 @@ class MainContainerState extends State<MainContainer> with RouteAware {
       _selectedIndex = index;
       _refreshKey = UniqueKey();
     });
+    _logTabScreen(index);
+  }
+
+  /// 하단 탭 화면 이름(screen_view). 업무 #42.
+  void _logTabScreen(int index) {
+    if (index < 0 || index >= AnalyticsScreens.mainTabs.length) return;
+    AnalyticsService.instance.logScreen(AnalyticsScreens.mainTabs[index]);
   }
 
   /// 위쪽 라우트가 pop되어 MainContainer가 다시 topmost가 되었을 때 호출.
@@ -82,6 +93,7 @@ class MainContainerState extends State<MainContainer> with RouteAware {
   void didPopNext() {
     super.didPopNext();
     if (!mounted) return;
+    _logTabScreen(_selectedIndex);
     HomeDashboardPage.invalidateCache();
     setState(() {
       _refreshKey = UniqueKey();
@@ -278,7 +290,7 @@ class MainContainerState extends State<MainContainer> with RouteAware {
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       // 하단 내비게이션 바
       extendBody: true,
-      bottomNavigationBar: BottomAppBar(
+      bottomNavigationBar: _withBanner(BottomAppBar(
         padding: const EdgeInsets.symmetric(horizontal: 8),
         height: 64,
         color: isDark ? AppColors.surfaceDark : Colors.white,
@@ -297,7 +309,38 @@ class MainContainerState extends State<MainContainer> with RouteAware {
             _buildNavItem(3, Symbols.person, '프로필'),
           ],
         ),
-      ),
+      )),
+    );
+  }
+
+  /// 배너를 넣는 탭: 홈(0), 기록(1). 클럽·프로필 탭과 점수 입력 화면에는 넣지 않는다.
+  static const Set<int> _bannerTabs = {0, 1};
+
+  /// 배너 슬롯이 접혔는지(로드 실패·광고 불가). 접히면 다시 시도하지 않는다.
+  bool _bannerCollapsed = !AdsService.instance.bannerPossible;
+
+  /// 하단 탭 바 아래에 16dp 간격 + 배너를 붙인다(디자인 S-1/S-2).
+  /// 배너가 있을 때는 탭 바의 하단 SafeArea를 배너 쪽으로 넘긴다.
+  Widget _withBanner(Widget bar) {
+    if (_bannerCollapsed) return bar;
+    final showOnTab = _bannerTabs.contains(_selectedIndex);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        showOnTab
+            ? MediaQuery.removePadding(
+                context: context, removeBottom: true, child: bar)
+            : bar,
+        // 탭 전환 시 배너를 다시 만들지 않도록 Offstage로 유지한다.
+        Offstage(
+          offstage: !showOnTab,
+          child: AdBannerSlot(
+            onVisibleChanged: (v) {
+              if (!v && mounted) setState(() => _bannerCollapsed = true);
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -356,12 +399,15 @@ class MainContainerState extends State<MainContainer> with RouteAware {
 
     return Expanded(
       child: InkWell(
-        onTap: () => setState(() {
-          if (index != _selectedIndex) {
-            _refreshKey = UniqueKey();
-          }
-          _selectedIndex = index;
-        }),
+        onTap: () {
+          if (index != _selectedIndex) _logTabScreen(index);
+          setState(() {
+            if (index != _selectedIndex) {
+              _refreshKey = UniqueKey();
+            }
+            _selectedIndex = index;
+          });
+        },
         borderRadius: BorderRadius.circular(8),
         child: Column(
           mainAxisSize: MainAxisSize.min,

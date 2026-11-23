@@ -2,34 +2,89 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:app_tracking_transparency/app_tracking_transparency.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// AdMob 전면 광고(Interstitial) 싱글톤 서비스.
+import 'ad_policy.dart';
+
+/// AdMob 광고 싱글톤 서비스 (전면 + 배너).
 ///
 /// 사용 흐름:
-/// 1. `main()`에서 `await AdsService.instance.initialize()` 호출.
-/// 2. 게임 시작 시(FrameEntryPage.initState) `preloadInterstitial()` 호출 — 결과 화면 도달 전에 광고 로드.
-/// 3. 저장 성공 후 `maybeShowInterstitial()` 호출 — 광고 show 후 콜백으로 기존 네비게이션 실행.
+/// 1. `main()`에서 `await AdsService.instance.initialize()` 호출
+///    (세션 집계 → UMP 동의 → ATT(iOS) → SDK 초기화 순).
+/// 2. 게임 시작 시(FrameEntryPage.initState) `preloadInterstitial()` 호출.
+/// 3. 저장 성공 후 `maybeShowInterstitial()` 호출 — 정책 게이트([AdPolicy]) 통과 시에만
+///    광고를 띄우고, 아니면 즉시 [onClose]. 광고가 준비 안 됐으면 **기다리지 않는다**.
+///
+/// 정책(업무 #18): 첫 세션 전면 광고 없음, 광고가 닫힌 뒤 최소 180초 간격.
+/// debug/profile 빌드는 **항상 Google 테스트 광고 ID**를 쓴다.
 class AdsService {
   AdsService._();
   static final AdsService instance = AdsService._();
 
-  // 실제 AdMob 전면 광고 단위 ID (Android)
-  static const _androidInterstitialAdUnitId =
+  // ── 광고 단위 ID ─────────────────────────────────────────────
+  // 실제 AdMob 전면 광고 단위 ID (release 전용, 이미 출시된 앱에서 사용 중)
+  static const _releaseInterstitialAndroid =
       'ca-app-pub-2629679506425191/5874550886';
-
-  // 실제 AdMob 전면 광고 단위 ID (iOS)
-  static const _iosInterstitialAdUnitId =
+  static const _releaseInterstitialIos =
       'ca-app-pub-2629679506425191/1756589313';
 
-  String get _interstitialAdUnitId =>
-      Platform.isIOS ? _iosInterstitialAdUnitId : _androidInterstitialAdUnitId;
+  // 실제 배너 단위 ID — 대표 승인(A1) 후 AdMob에서 만들어 채운다.
+  // 비어 있으면 release 빌드에서 배너를 띄우지 않는다(슬롯이 접힘).
+  static const _releaseBannerAndroid = '';
+  static const _releaseBannerIos = '';
+
+  // Google 공식 테스트 ID
+  static const _testInterstitialAndroid =
+      'ca-app-pub-3940256099942544/1033173712';
+  static const _testInterstitialIos = 'ca-app-pub-3940256099942544/4411468910';
+  static const _testBannerAndroid = 'ca-app-pub-3940256099942544/6300978111';
+  static const _testBannerIos = 'ca-app-pub-3940256099942544/2934735716';
+
+  String get _interstitialAdUnitId => !kReleaseMode
+      ? (Platform.isIOS ? _testInterstitialIos : _testInterstitialAndroid)
+      : (Platform.isIOS
+          ? _releaseInterstitialIos
+          : _releaseInterstitialAndroid);
+
+  /// 배너 단위 ID. 사용할 수 없으면 null.
+  String? get bannerAdUnitId {
+    if (!_initialized || !canRequestAds) return null;
+    if (!Platform.isAndroid && !Platform.isIOS) return null;
+    final id = !kReleaseMode
+        ? (Platform.isIOS ? _testBannerIos : _testBannerAndroid)
+        : (Platform.isIOS ? _releaseBannerIos : _releaseBannerAndroid);
+    return id.isEmpty ? null : id;
+  }
+
+  /// 배너 슬롯을 미리 확보할지(초기화 전에도 판단 가능).
+  /// release에서 실제 배너 ID가 비어 있으면 false → 레이아웃 변화 없음.
+  bool get bannerPossible {
+    if (!_envEnabled) return false;
+    if (!Platform.isAndroid && !Platform.isIOS) return false;
+    if (!kReleaseMode) return true;
+    return (Platform.isIOS ? _releaseBannerIos : _releaseBannerAndroid)
+        .isNotEmpty;
+  }
+
+  /// SDK 초기화(동의 포함)가 끝나면 true. 배너 슬롯이 이걸 기다렸다가 로드한다.
+  final Completer<void> _ready = Completer<void>();
+  Future<void> get ready => _ready.future;
 
   bool _initialized = false;
   InterstitialAd? _loadedAd;
   bool _isLoading = false;
+
+  /// UMP 동의 결과 광고 요청 가능 여부.
+  bool canRequestAds = false;
+
+  /// 정책 게이트. initialize 이전/실패 시 null → 전면 광고 없음(안전한 쪽).
+  AdPolicy? policy;
+
+  /// 광고 이벤트 로그(최근 50건). 디버그 진단 화면이 읽는다.
+  final AdEventLog log = AdEventLog();
 
   /// .env의 ADS_ENABLED 토글 — 'true'일 때만 SDK 초기화·로드·표시.
   /// 미설정/false면 모든 광고 동작이 no-op (개발 중 에뮬레이터에서
@@ -40,11 +95,28 @@ class AdsService {
       dotenv.isInitialized &&
       dotenv.env['ADS_ENABLED']?.toLowerCase() == 'true';
 
+  /// 세션 집계(콜드 스타트). 광고 활성 여부와 무관하게 main()에서 1회 호출.
+  Future<void> initPolicy() async {
+    if (policy != null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      policy = AdPolicy(prefs);
+      await policy!.onColdStart();
+    } catch (e) {
+      debugPrint('[AdsService] AdPolicy init error: $e');
+    }
+  }
+
+  /// 앱 생명주기 → 세션 판정(백그라운드 30분 이상이면 새 세션).
+  void onAppPaused() => policy?.onBackground();
+  void onAppResumed() => policy?.onForeground();
+
   /// MobileAds SDK 초기화. idempotent — 중복 호출 safe.
   /// ADS_ENABLED=true가 아니면 no-op으로 종료(개발 중 SDK 자체 로드를 막아
   /// dynamite 모듈 충돌·SIGKILL 회피).
   Future<void> initialize() async {
     if (_initialized) return;
+    await initPolicy();
     if (!_envEnabled) {
       debugPrint('[AdsService] ADS_ENABLED=false — SDK init 스킵');
       return;
@@ -54,16 +126,64 @@ class AdsService {
       return;
     }
     try {
+      // EEA·영국: UMP 동의 절차가 끝난 뒤에만 광고를 요청한다.
+      await _gatherConsent();
       // iOS: 광고 요청 전 ATT(앱 추적 투명성) 동의 요청.
       if (Platform.isIOS) {
         await _requestTrackingAuthorization();
       }
       await MobileAds.instance.initialize();
       _initialized = true;
-      debugPrint('[AdsService] MobileAds initialized');
+      debugPrint(
+          '[AdsService] MobileAds initialized (canRequestAds=$canRequestAds)');
     } catch (e) {
       debugPrint('[AdsService] initialize error: $e');
+    } finally {
+      if (!_ready.isCompleted) _ready.complete();
     }
+  }
+
+  Future<void> _gatherConsent() async {
+    final done = Completer<void>();
+    ConsentInformation.instance.requestConsentInfoUpdate(
+      ConsentRequestParameters(),
+      () {
+        ConsentForm.loadAndShowConsentFormIfRequired((FormError? e) {
+          if (!done.isCompleted) done.complete();
+        });
+      },
+      (FormError e) {
+        debugPrint('[AdsService] consent update error: ${e.message}');
+        if (!done.isCompleted) done.complete();
+      },
+    );
+    await done.future.timeout(const Duration(seconds: 15), onTimeout: () {});
+    try {
+      canRequestAds = await ConsentInformation.instance.canRequestAds();
+    } catch (_) {
+      canRequestAds = false;
+    }
+  }
+
+  /// 설정의 "광고 개인정보 설정" 노출 여부(UMP 대상 지역).
+  Future<bool> privacyOptionsRequired() async {
+    if (!_initialized) return false;
+    try {
+      return await ConsentInformation.instance
+              .getPrivacyOptionsRequirementStatus() ==
+          PrivacyOptionsRequirementStatus.required;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> showPrivacyOptions() async {
+    final done = Completer<void>();
+    ConsentForm.showPrivacyOptionsForm((FormError? e) {
+      if (!done.isCompleted) done.complete();
+    });
+    await done.future;
+    canRequestAds = await ConsentInformation.instance.canRequestAds();
   }
 
   /// iOS ATT 권한 요청. 미결정 상태일 때만 시스템 프롬프트 표시.
@@ -71,11 +191,8 @@ class AdsService {
   Future<void> _requestTrackingAuthorization() async {
     try {
       final status = await AppTrackingTransparency.trackingAuthorizationStatus;
-      debugPrint('[AdsService] ATT status before request: $status');
       if (status == TrackingStatus.notDetermined) {
-        final result =
-            await AppTrackingTransparency.requestTrackingAuthorization();
-        debugPrint('[AdsService] ATT status after request: $result');
+        await AppTrackingTransparency.requestTrackingAuthorization();
       }
     } catch (e) {
       debugPrint('[AdsService] ATT request error: $e');
@@ -86,10 +203,12 @@ class AdsService {
   /// 동시 다중 호출 방지: 로딩 중이거나 이미 로드된 광고가 있으면 skip.
   void preloadInterstitial() {
     if (!_envEnabled) return;
-    if (!_initialized) return;
+    if (!_initialized || !canRequestAds) return;
     if (!Platform.isAndroid && !Platform.isIOS) return;
     if (_isLoading || _loadedAd != null) return;
     _isLoading = true;
+    final started = DateTime.now();
+    log.log('ad_request', {'format': 'interstitial', 'placement': 'preload'});
 
     InterstitialAd.load(
       adUnitId: _interstitialAdUnitId,
@@ -98,66 +217,67 @@ class AdsService {
         onAdLoaded: (ad) {
           _loadedAd = ad;
           _isLoading = false;
-          debugPrint('[AdsService] interstitial preloaded');
+          log.log('ad_loaded', {
+            'format': 'interstitial',
+            'placement': 'preload',
+            'latency_ms': DateTime.now().difference(started).inMilliseconds,
+          });
         },
         onAdFailedToLoad: (error) {
           _loadedAd = null;
           _isLoading = false;
-          debugPrint('[AdsService] preload failed: ${error.message}');
+          log.log('ad_load_failed', {
+            'format': 'interstitial',
+            'placement': 'preload',
+            'error_code': error.code,
+            'error_domain': error.domain,
+          });
         },
       ),
     );
   }
 
-  /// 전면 광고를 표시한다.
+  /// 정책 게이트를 통과하면 전면 광고를 표시하고, 닫힌 뒤 [onClose]를 호출한다.
   ///
-  /// - [isPlatformAdmin] == true면 광고 없이 즉시 [onClose] 호출.
-  /// - preload된 광고가 있으면 즉시 show → 닫힘/실패 시 [onClose] 호출 후 다음 광고 preload.
-  /// - preload된 광고가 없으면 500ms 타임아웃으로 동기 로드 시도.
-  ///   성공하면 show, 실패/타임아웃이면 [onClose] 즉시 호출.
+  /// - [isPlatformAdmin] == true면 광고 없이 즉시 [onClose].
+  /// - 첫 세션 / 쿨다운(180초) / 미로드면 **대기·스피너 없이** 즉시 [onClose]
+  ///   (`ad_skipped` 기록, 미로드면 다음을 위해 preload).
   /// - 모든 예외는 silent fail — 광고 없이 [onClose] 호출 보장.
   Future<void> maybeShowInterstitial({
     required bool isPlatformAdmin,
     required void Function() onClose,
+    String placement = 'game_save',
   }) async {
-    // ADS_ENABLED=false면 광고 동작 전체 skip
-    if (!_envEnabled) {
+    if (!_envEnabled || isPlatformAdmin) {
       onClose();
       return;
     }
-
-    // 면제: 플랫폼 어드민
-    if (isPlatformAdmin) {
-      onClose();
-      return;
-    }
-
     if (!Platform.isAndroid && !Platform.isIOS) {
       onClose();
       return;
     }
-
-    if (!_initialized) {
+    if (!_initialized || !canRequestAds) {
       onClose();
       return;
     }
 
     try {
-      // preload된 광고가 있으면 즉시 사용
-      if (_loadedAd != null) {
-        await _showAd(_loadedAd!, onClose);
+      final p = policy;
+      final ad = _loadedAd;
+      final reason = p == null
+          ? AdSkipReason.firstSession
+          : await p.checkInterstitial(loaded: ad != null);
+      if (reason != null || ad == null) {
+        log.log('ad_skipped', {
+          'format': 'interstitial',
+          'placement': placement,
+          'reason': (reason ?? AdSkipReason.notLoaded).code,
+        });
+        if (ad == null) preloadInterstitial();
+        onClose();
         return;
       }
-
-      // 500ms 타임아웃으로 sync load 시도
-      final ad = await _loadWithTimeout(
-        const Duration(milliseconds: 500),
-      );
-      if (ad != null) {
-        await _showAd(ad, onClose);
-      } else {
-        onClose();
-      }
+      await _showAd(ad, placement, onClose);
     } catch (e) {
       debugPrint('[AdsService] maybeShowInterstitial error: $e');
       onClose();
@@ -166,19 +286,27 @@ class AdsService {
 
   /// 광고를 표시하고 닫힘/실패 시 [onClose]를 호출한다.
   /// 표시 후 다음 광고를 미리 로드한다.
-  Future<void> _showAd(InterstitialAd ad, void Function() onClose) async {
+  Future<void> _showAd(
+      InterstitialAd ad, String placement, void Function() onClose) async {
     _loadedAd = null;
 
     final completer = Completer<void>();
 
     ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdImpression: (_) => log.log(
+          'ad_impression', {'format': 'interstitial', 'placement': placement}),
       onAdDismissedFullScreenContent: (a) {
         a.dispose();
+        policy?.recordFullscreenClosed();
         if (!completer.isCompleted) completer.complete();
       },
       onAdFailedToShowFullScreenContent: (a, error) {
         a.dispose();
-        debugPrint('[AdsService] show failed: ${error.message}');
+        log.log('ad_show_failed', {
+          'format': 'interstitial',
+          'placement': placement,
+          'error_code': error.code,
+        });
         if (!completer.isCompleted) completer.complete();
       },
     );
@@ -195,29 +323,5 @@ class AdsService {
     onClose();
     // 다음 표시를 위해 미리 로드
     preloadInterstitial();
-  }
-
-  /// [timeout] 내에 광고 로드를 시도한다. 실패/타임아웃이면 null 반환.
-  Future<InterstitialAd?> _loadWithTimeout(Duration timeout) async {
-    final completer = Completer<InterstitialAd?>();
-
-    InterstitialAd.load(
-      adUnitId: _interstitialAdUnitId,
-      request: const AdRequest(),
-      adLoadCallback: InterstitialAdLoadCallback(
-        onAdLoaded: (ad) {
-          if (!completer.isCompleted) completer.complete(ad);
-        },
-        onAdFailedToLoad: (error) {
-          debugPrint('[AdsService] sync load failed: ${error.message}');
-          if (!completer.isCompleted) completer.complete(null);
-        },
-      ),
-    );
-
-    return completer.future.timeout(timeout, onTimeout: () {
-      debugPrint('[AdsService] sync load timed out');
-      return null;
-    });
   }
 }

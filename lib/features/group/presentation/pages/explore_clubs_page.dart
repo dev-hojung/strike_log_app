@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/analytics/analytics_service.dart';
 import '../../../../core/data/korea_regions.dart';
 import '../../../../core/services/api_client.dart';
 import 'club_join_page.dart';
@@ -31,6 +32,7 @@ class _ExploreClubsPageState extends State<ExploreClubsPage> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.instance.logScreen(AnalyticsScreens.clubExplore);
     _fetchClubs();
     _searchController.addListener(_filterClubs);
   }

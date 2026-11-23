@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/errors/api_error.dart';
 import '../../../../core/errors/api_error_classifier.dart';
+import '../../../../core/services/analytics/funnel_tracker.dart';
 import '../../../../core/services/api_client.dart';
 import '../../../../core/services/app_logger.dart';
 import '../../../../core/services/pending_join_requests_service.dart';
@@ -114,6 +115,12 @@ class _MyGroupsPageState extends State<MyGroupsPage> {
           .toList();
 
       final groups = groupsResponse.data is List ? groupsResponse.data : [];
+      if (groupsResponse.data is List) {
+        // 퍼널 (업무 #42): 클럽 탭에서도 생성·가입 확정을 판정한다.
+        // ignore: unawaited_futures
+        FunnelTracker.instance
+            .reconcileClubs(groupsResponse.data as List, userId);
+      }
 
       if (groups.isEmpty) {
         if (mounted) {

@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/analytics/analytics_service.dart';
 import '../../../../core/data/korea_regions.dart';
 import '../../data/services/group_creation_requests_service.dart';
 
@@ -16,6 +17,12 @@ class CreateClubPage extends StatefulWidget {
 }
 
 class _CreateClubPageState extends State<CreateClubPage> {
+  @override
+  void initState() {
+    super.initState();
+    AnalyticsService.instance.logScreen(AnalyticsScreens.clubCreate);
+  }
+
   final _nameController = TextEditingController();
   final _descController = TextEditingController();
   final _imagePicker = ImagePicker();
@@ -68,6 +75,10 @@ class _CreateClubPageState extends State<CreateClubPage> {
         description: _descController.text.trim(),
         activityRegion: composeRegion(_selectedProvince, _selectedCity),
       );
+
+      // 퍼널: 클럽 생성은 관리자 승인제 → 여기서는 '신청'만 기록한다.
+      // 생성 확정(club_create)은 FunnelTracker.reconcileClubs가 /groups/me에서 판정.
+      AnalyticsService.instance.logEvent(AnalyticsEvents.clubCreateRequest);
 
       if (!mounted) return;
 

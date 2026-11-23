@@ -3,6 +3,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/ads_service.dart';
+import '../../../../core/services/analytics/analytics_service.dart';
+import '../../../../core/services/analytics/funnel_tracker.dart';
 import '../../../../core/services/socket_service.dart';
 import '../../data/bowling_scorer.dart';
 import 'bet_result_page.dart';
@@ -112,6 +114,37 @@ class _FrameEntryPageState extends State<FrameEntryPage> {
     if (!widget.isClubGame || widget.isBetGame) {
       AdsService.instance.preloadInterstitial();
     }
+    AnalyticsService.instance.logScreen(
+        widget.isClubGame ? AnalyticsScreens.clubLive : AnalyticsScreens.gameInput);
+    _prefetchFunnelState();
+  }
+
+  // ── 퍼널 계측 (업무 #42) ──────────────────────────────────────
+  /// 이 게임에서 game_start를 이미 보냈는지 (게임 1개당 1번).
+  bool _gameStartLogged = false;
+
+  String get _analyticsMode {
+    if (widget.isBetGame) return 'bet';
+    if (widget.isClubGame) return 'club';
+    if (widget.seriesId != null) return 'series';
+    return 'personal';
+  }
+
+  /// 첫 게임 후보인 사용자만 서버 게임 수를 미리 확인한다(첫 투구 전에 끝나도록).
+  Future<void> _prefetchFunnelState() async {
+    final prefs = await SharedPreferences.getInstance();
+    final uid = prefs.getString('user_id');
+    if (uid == null || uid.isEmpty) return;
+    await FunnelTracker.instance
+        .ensurePriorGamesChecked(() => fetchServerGameCount(uid));
+  }
+
+  /// 첫 투구가 실제로 기록된 순간 1번만 game_start를 보낸다.
+  void _maybeLogGameStart() {
+    if (_gameStartLogged) return;
+    if (_frames.every((f) => f.isEmpty)) return;
+    _gameStartLogged = true;
+    FunnelTracker.instance.logGameStart(mode: _analyticsMode);
   }
 
   /// user_id는 로컬 저장소에서 비동기로 읽는다.
@@ -301,6 +334,7 @@ class _FrameEntryPageState extends State<FrameEntryPage> {
         if (pins != null) _handleNumber(pins);
       }
     });
+    _maybeLogGameStart();
     _emitScoreUpdate();
     // setState로 ListView가 다시 그려진 다음 프레임에 스크롤을 맞춰야 viewport 계산이 정확하다.
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToCurrentFrame());

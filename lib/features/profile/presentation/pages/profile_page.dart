@@ -4,7 +4,9 @@ import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/ads_service.dart';
 import '../../../../core/services/api_client.dart';
+import '../../../../core/widgets/ad_diagnostics_page.dart';
 import '../../../../core/services/app_logger.dart';
 import '../../../../core/services/fcm_service.dart';
 import '../../../../core/services/image_upload_service.dart';
@@ -15,6 +17,7 @@ import '../../../auth/presentation/pages/login_page.dart';
 import '../../../group/presentation/pages/admin_creation_requests_page.dart';
 import 'account_settings_page.dart';
 import '../../../help/presentation/pages/help_page.dart';
+import '../../../legal/presentation/pages/privacy_policy_page.dart';
 
 /// 프로필 화면을 나타내는 페이지입니다.
 class ProfilePage extends StatefulWidget {
@@ -191,6 +194,29 @@ class _ProfilePageState extends State<ProfilePage> {
         surfaceTintColor: Colors.transparent,
         automaticallyImplyLeading: false,
         centerTitle: true,
+        actions: [
+          // UMP: 동의 대상 지역(EEA·영국 등)에서만 "광고 개인정보 설정" 노출
+          FutureBuilder<bool>(
+            future: AdsService.instance.privacyOptionsRequired(),
+            builder: (context, snap) => snap.data == true
+                ? IconButton(
+                    tooltip: '광고 개인정보 설정',
+                    icon: Icon(Symbols.privacy_tip, color: textColor),
+                    onPressed: () => AdsService.instance.showPrivacyOptions(),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          // debug/profile 빌드 전용 광고 진단(S-D). release에는 진입점이 없다.
+          if (AdDiagnosticsPage.available)
+            IconButton(
+              tooltip: 'Ad diagnostics (debug)',
+              icon: Icon(Symbols.bug_report, color: textColor),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AdDiagnosticsPage()),
+              ),
+            ),
+        ],
         title: Text(
           '프로필',
           style: TextStyle(
@@ -429,8 +455,12 @@ class _ProfilePageState extends State<ProfilePage> {
               _buildSettingsTile('계정 설정', Symbols.settings, textColor, secondaryTextColor, borderColor, onTap: () {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountSettingsPage())).then((_) => _fetchProfile());
               }),
-              _buildSettingsTile('도움말', Symbols.help, textColor, secondaryTextColor, borderColor, isLast: true, onTap: () {
+              _buildSettingsTile('도움말', Symbols.help, textColor, secondaryTextColor, borderColor, onTap: () {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpPage()));
+              }),
+              // 업무 #42: 앱 안에서 개인정보처리방침 상시 열람 경로 (Play 사용자 데이터 정책)
+              _buildSettingsTile('개인정보처리방침', Symbols.policy, textColor, secondaryTextColor, borderColor, isLast: true, onTap: () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacyPolicyPage()));
               }),
             ],
           ),

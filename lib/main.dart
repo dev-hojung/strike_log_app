@@ -10,6 +10,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/services/ads_service.dart';
+import 'core/services/analytics/analytics_service.dart';
 import 'core/services/api_client.dart';
 import 'core/services/app_logger.dart';
 import 'core/services/auth_token_storage.dart';
@@ -111,6 +112,8 @@ void main() async {
       debugPrint('[Firebase] init skipped: $e');
       debugPrintStack(stackTrace: st, label: 'Firebase init');
     }
+    // 퍼널 계측(업무 #42). Firebase 실패 시 내부에서 no-op으로 남는다.
+    await AnalyticsService.instance.init();
 
     runApp(BowlingApp(initialHome: autoLoginHome, initialUserId: autoUserId));
   }
@@ -197,6 +200,12 @@ class _BowlingAppState extends State<BowlingApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 광고 세션 판정: 백그라운드 30분 이상 후 복귀면 새 세션(AdPolicy).
+    if (state == AppLifecycleState.paused) {
+      AdsService.instance.onAppPaused();
+    } else if (state == AppLifecycleState.resumed) {
+      AdsService.instance.onAppResumed();
+    }
     if (state == AppLifecycleState.resumed) {
       _startPostFrameServices();
     }

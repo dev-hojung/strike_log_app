@@ -2,8 +2,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/analytics/analytics_service.dart';
+import '../../../../core/services/analytics/funnel_tracker.dart';
 import '../../data/services/groups_api_service.dart';
 
 /// 초대 코드로 클럽에 가입하는 페이지.
@@ -18,6 +21,12 @@ class JoinByCodePage extends StatefulWidget {
 }
 
 class _JoinByCodePageState extends State<JoinByCodePage> {
+  @override
+  void initState() {
+    super.initState();
+    AnalyticsService.instance.logScreen(AnalyticsScreens.clubJoinCode);
+  }
+
   final GroupsApiService _api = GroupsApiService();
   final TextEditingController _controller = TextEditingController();
 
@@ -85,6 +94,16 @@ class _JoinByCodePageState extends State<JoinByCodePage> {
     });
     try {
       await _api.joinByInviteCode(code);
+      // 퍼널: 초대 코드 가입은 즉시 확정. club_join(via=code)과 has_club은
+      // /groups/me 비교(FunnelTracker.reconcileClubs) 한 곳에서만 기록해 중복을 막는다.
+      // 여기서 바로 비교를 돌리고, 실패하면 다음 홈/클럽 조회 때 반영된다.
+      await FunnelTracker.instance.markJoinRequested('code');
+      final userId =
+          (await SharedPreferences.getInstance()).getString('user_id');
+      if (userId != null) {
+        // ignore: unawaited_futures
+        FunnelTracker.instance.refreshClubsFromServer(userId);
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${_preview?['name'] ?? '클럽'}에 가입했어요!')),

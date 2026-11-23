@@ -6,6 +6,8 @@ import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/widgets/main_container.dart';
+import '../../../../core/services/analytics/analytics_service.dart';
+import '../../../../core/services/analytics/funnel_tracker.dart';
 import '../../../../core/services/api_client.dart';
 import '../../../../core/services/app_logger.dart';
 import '../../../../core/services/auth_token_storage.dart';
@@ -53,6 +55,7 @@ class _LoginPageState extends State<LoginPage> {
   void initState() {
     super.initState();
     LoginPage.isActive = true;
+    AnalyticsService.instance.logScreen(AnalyticsScreens.login);
     _loadRememberedEmail();
     // 시스템 공지 모달 — 로그인 전에도 호출 가능한 public endpoint를 사용.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -161,6 +164,10 @@ class _LoginPageState extends State<LoginPage> {
           } else {
             await prefs.remove(_kRememberedEmailKey);
           }
+          // 퍼널: 사용자가 직접 로그인 성공한 경우만 (자동 로그인 제외).
+          await FunnelTracker.instance.onLogin(userId.toString());
+          unawaited(AnalyticsService.instance
+              .logEvent(AnalyticsEvents.login, {AnalyticsParams.method: 'email'}));
           unawaited(FcmService.instance.syncTokenToServer(userId.toString()));
           unawaited(_prefetchProfile(userId.toString()));
           unawaited(UnreadNotificationsService.instance.refresh());

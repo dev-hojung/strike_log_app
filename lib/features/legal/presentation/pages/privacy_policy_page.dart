@@ -82,6 +82,7 @@ class PrivacyPolicyPage extends StatelessWidget {
                   '서비스 이용 관련 푸시 알림(베스트 갱신, 배지 획득 등)',
                   '광고 게재 및 광고 성과 측정(AdMob)',
                   '오류 진단 및 서비스 품질 개선',
+                  '익명 이용 통계 분석(화면 이동·기능 사용 이벤트) — 이메일·닉네임·점수는 포함하지 않음',
                   '문의 응대 및 분쟁 처리',
                 ],
               ),
@@ -107,6 +108,7 @@ class PrivacyPolicyPage extends StatelessWidget {
                 bullets: const [
                   'Google LLC (Firebase Cloud Messaging) — 푸시 알림 전송',
                   'Google LLC (AdMob) — 광고 게재 및 광고 식별자 처리',
+                  'Google LLC (Google Analytics for Firebase) — 앱 이용 통계 분석 (앱 인스턴스 ID·기기 정보·앱 사용 이벤트, 광고 식별자는 수집하지 않도록 설정)',
                   'Functional Software, Inc. (Sentry) — 오류 진단 로그 수집',
                   '각 수탁사는 위탁 업무 수행 목적 이외에 개인정보를 이용하지 않으며, 운영자는 수탁사가 정한 개인정보 보호 약관을 준수합니다.',
                 ],

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/analytics/analytics_service.dart';
+import '../../../../core/services/analytics/funnel_tracker.dart';
 import '../../../../core/services/api_client.dart';
 
 /// 클럽 상세 정보 확인 및 가입 신청 페이지입니다.
@@ -27,6 +29,12 @@ class ClubJoinPage extends StatefulWidget {
 }
 
 class _ClubJoinPageState extends State<ClubJoinPage> {
+  @override
+  void initState() {
+    super.initState();
+    AnalyticsService.instance.logScreen(AnalyticsScreens.clubJoinRequest);
+  }
+
   final _messageController = TextEditingController();
   bool _isLoading = false;
 
@@ -58,6 +66,11 @@ class _ClubJoinPageState extends State<ClubJoinPage> {
         },
       );
 
+      // 퍼널: 승인제 가입 '신청' 성공만 기록한다. 가입 확정(club_join, via=search)은
+      // 승인 후 FunnelTracker.reconcileClubs가 /groups/me에서 판정한다.
+      AnalyticsService.instance.logEvent(
+          AnalyticsEvents.clubJoinRequest, {AnalyticsParams.via: 'search'});
+      await FunnelTracker.instance.markJoinRequested('search');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(

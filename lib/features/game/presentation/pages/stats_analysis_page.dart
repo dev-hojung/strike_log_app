@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/analytics/analytics_service.dart';
 import '../../../../core/services/app_logger.dart';
 import '../../data/models/stats_analysis.dart';
 import '../../data/services/stats_api_service.dart';
@@ -38,6 +39,7 @@ class _StatsAnalysisPageState extends State<StatsAnalysisPage> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.instance.logScreen(AnalyticsScreens.stats);
     _fetchAll();
   }
 

@@ -5,6 +5,8 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/ads_service.dart';
+import '../../../../core/services/analytics/analytics_service.dart';
+import '../../../../core/services/analytics/funnel_tracker.dart';
 import '../../../../core/services/share_capture.dart';
 import '../../../../core/services/user_profile_cache.dart';
 import '../../../badges/presentation/widgets/new_badges_dialog.dart';
@@ -83,6 +85,12 @@ class GameSummaryPage extends StatefulWidget {
 }
 
 class _GameSummaryPageState extends State<GameSummaryPage> {
+  @override
+  void initState() {
+    super.initState();
+    AnalyticsService.instance.logScreen(AnalyticsScreens.gameResult);
+  }
+
   final GameSaveService _saveService = GameSaveService();
   final GameDraftRepository _draftRepo = GameDraftRepository();
   final GlobalKey _shareKey = GlobalKey();
@@ -213,6 +221,11 @@ class _GameSummaryPageState extends State<GameSummaryPage> {
 
         if (result.success) {
           _isSaved = true;
+          // 퍼널: 저장 성공 1회. (재시도 루프는 성공 시 즉시 return → 중복 없음)
+          unawaited(FunnelTracker.instance.logGameComplete(
+            mode: widget.seriesId != null ? 'series' : 'personal',
+            startedAt: widget.gameStartedAt,
+          ));
           await _afterSaveSuccess(result);
           return;
         }
@@ -261,8 +274,10 @@ class _GameSummaryPageState extends State<GameSummaryPage> {
     // 광고 표시 후 기존 네비게이션 흐름을 onClose 콜백으로 실행.
     final isPlatformAdmin =
         UserProfileCache.cached?['is_platform_admin'] == true;
+    // 저장 성공 이후에만 호출된다(실패 경로에는 광고 없음). 정책 게이트는 AdsService가 판단.
     await AdsService.instance.maybeShowInterstitial(
       isPlatformAdmin: isPlatformAdmin,
+      placement: 'game_save',
       onClose: () => _navigateAfterSave(result),
     );
   }

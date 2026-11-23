@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>스트라이크 로그 소셜 카드</title>
+  <style>
+    :root {
+      --bg: #06111f;
+      --navy: #0b1b33;
+      --blue: #135bec;
+      --cyan: #5eead4;
+      --green: #52e0a0;
+      --yellow: #ffd43b;
+      --purple: #c084fc;
+      --white: #f8fbff;
+      --muted: #9db0c8;
+      --line: rgba(255, 255, 255, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0a1020;
+      font-family: "Apple SD Gothic Neo", "AppleGothic", "Pretendard", sans-serif;
+      color: var(--white);
+    }
+
+    .stage {
+      width: 1080px;
+      height: 1080px;
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(19, 91, 236, 0.42), transparent 30%),
+        radial-gradient(circle at 88% 82%, rgba(82, 224, 160, 0.20), transparent 30%),
+        linear-gradient(135deg, #07111f 0%, #0d1b34 52%, #06111f 100%);
+    }
+
+    .stage::before {
+      content: "";
+      position: absolute;
+      inset: -120px;
+      background:
+        linear-gradient(120deg, transparent 0 45%, rgba(255,255,255,0.06) 45% 46%, transparent 46%),
+        linear-gradient(30deg, transparent 0 56%, rgba(19,91,236,0.28) 56% 71%, transparent 71%);
+      transform: rotate(-3deg);
+    }
+
+    .brand {
+      position: absolute;
+      top: 62px;
+      left: 68px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0;
+      z-index: 2;
+    }
+
+    .brand img {
+      width: 54px;
+      height: 54px;
+      border-radius: 14px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.28);
+    }
+
+    .tag {
+      position: absolute;
+      top: 68px;
+      right: 68px;
+      z-index: 2;
+      padding: 12px 18px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: #c8d6ef;
+      font-size: 22px;
+      font-weight: 700;
+      background: rgba(6, 17, 31, 0.56);
+    }
+
+    .copy {
+      position: absolute;
+      left: 68px;
+      top: 166px;
+      width: 498px;
+      z-index: 2;
+    }
+
+    .eyebrow {
+      color: var(--green);
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 72px;
+      line-height: 1.04;
+      letter-spacing: 0;
+      font-weight: 900;
+    }
+
+    .sub {
+      margin-top: 26px;
+      color: #c4d0e4;
+      font-size: 30px;
+      line-height: 1.36;
+      font-weight: 650;
+    }
+
+    .bullets {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 34px;
+    }
+
+    .chip {
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: #dbe7f7;
+      font-size: 22px;
+      font-weight: 750;
+    }
+
+    .phone {
+      position: absolute;
+      right: 54px;
+      bottom: -112px;
+      width: 470px;
+      height: 1018px;
+      border-radius: 72px;
+      overflow: hidden;
+      z-index: 2;
+      box-shadow: 0 34px 90px rgba(0,0,0,0.56);
+      transform: rotate(2deg);
+      border: 5px solid rgba(116, 153, 220, 0.36);
+      background: #0d1420;
+    }
+
+    .phone img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+    }
+
+    .footer {
+      position: absolute;
+      left: 68px;
+      bottom: 66px;
+      z-index: 3;
+      width: 500px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 18px 22px;
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 20px;
+      background: rgba(5, 13, 24, 0.72);
+      backdrop-filter: blur(10px);
+    }
+
+    .cta {
+      font-size: 26px;
+      font-weight: 850;
+    }
+
+    .handle {
+      color: var(--muted);
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .accent-blue .eyebrow { color: #7db0ff; }
+    .accent-blue .phone { border-color: rgba(19, 91, 236, 0.72); }
+    .accent-yellow .eyebrow { color: var(--yellow); }
+    .accent-yellow .phone { border-color: rgba(255, 212, 59, 0.56); }
+    .accent-purple .eyebrow { color: var(--purple); }
+    .accent-purple .phone { border-color: rgba(192, 132, 252, 0.62); }
+
+    [data-card] {
+      display: none;
+    }
+
+    body.card-1 [data-card="1"],
+    body.card-2 [data-card="2"],
+    body.card-3 [data-card="3"] {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <section class="stage accent-blue" data-card="1">
+    <div class="brand">
+      <img src="../../assets/icons/app_icon.png" alt="" />
+      <span>스트라이크 로그</span>
+    </div>
+    <div class="tag">01 / 기록</div>
+    <div class="copy">
+      <div class="eyebrow">볼링 점수 기록 앱</div>
+      <h1>내 점수,<br />이제 쌓아서 보자</h1>
+      <p class="sub">평균, 최고점, 최근 기록을 한 화면에서 확인하고 다음 게임의 기준을 잡으세요.</p>
+      <div class="bullets">
+        <span class="chip">개인 에버리지</span>
+        <span class="chip">최고 점수</span>
+        <span class="chip">주간 챌린지</span>
+      </div>
+    </div>
+    <div class="phone">
+      <img src="../../assets/store/play_screenshots_ko/01_average_overview.png" alt="" />
+    </div>
+    <div class="footer">
+      <div class="cta">오늘 게임부터 기록하기</div>
+      <div class="handle">#스트라이크로그</div>
+    </div>
+  </section>
+
+  <section class="stage accent-yellow" data-card="2">
+    <div class="brand">
+      <img src="../../assets/icons/app_icon.png" alt="" />
+      <span>스트라이크 로그</span>
+    </div>
+    <div class="tag">02 / 입력</div>
+    <div class="copy">
+      <div class="eyebrow">10프레임 점수 입력</div>
+      <h1>프레임별 점수,<br />빠르게 남기기</h1>
+      <p class="sub">숫자 키패드로 투구 결과를 입력하고 누적 점수를 바로 확인하세요.</p>
+      <div class="bullets">
+        <span class="chip">스트라이크</span>
+        <span class="chip">스페어</span>
+        <span class="chip">10프레임 규칙</span>
+      </div>
+    </div>
+    <div class="phone">
+      <img src="../../assets/store/play_screenshots_ko/07_score_input.png" alt="" />
+    </div>
+    <div class="footer">
+      <div class="cta">한 게임도 놓치지 않게</div>
+      <div class="handle">#볼링기록</div>
+    </div>
+  </section>
+
+  <section class="stage accent-purple" data-card="3">
+    <div class="brand">
+      <img src="../../assets/icons/app_icon.png" alt="" />
+      <span>스트라이크 로그</span>
+    </div>
+    <div class="tag">03 / 함께</div>
+    <div class="copy">
+      <div class="eyebrow">클럽·내기 게임룸</div>
+      <h1>방 코드로 모여<br />함께 시작</h1>
+      <p class="sub">참가자와 핸디캡을 확인하고 클럽 게임을 실시간으로 진행하세요.</p>
+      <div class="bullets">
+        <span class="chip">방 코드 참여</span>
+        <span class="chip">핸디캡</span>
+        <span class="chip">실시간 점수</span>
+      </div>
+    </div>
+    <div class="phone">
+      <img src="../../assets/store/play_screenshots_ko/08_bet_room_joined.png" alt="" />
+    </div>
+    <div class="footer">
+      <div class="cta">친구들과 같은 방에서</div>
+      <div class="handle">#볼링클럽</div>
+    </div>
+  </section>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const card = params.get("card") || "1";
+    document.body.className = `card-${card}`;
+  </script>
+</body>
+</html>

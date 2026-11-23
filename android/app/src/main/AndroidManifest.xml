@@ -35,6 +35,17 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="strike_log_default_v2" />
+        <!-- Firebase Analytics (업무 #42): 이름 없는 자동 screen_view 끔(화면 이름은 코드에서 지정),
+             Analytics 쪽 광고 ID 수집·광고 개인화 신호 끔. AdMob 설정과는 무관. -->
+        <meta-data
+            android:name="google_analytics_automatic_screen_reporting_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_personalization_signals"
+            android:value="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/analytics/analytics_service.dart';
 import '../../../../core/services/api_client.dart';
 import '../../../legal/presentation/pages/privacy_policy_page.dart';
 import '../../../legal/presentation/pages/terms_of_service_page.dart';
@@ -20,6 +21,12 @@ class SignupPage extends StatefulWidget {
 }
 
 class _SignupPageState extends State<SignupPage> {
+  @override
+  void initState() {
+    super.initState();
+    AnalyticsService.instance.logScreen(AnalyticsScreens.signUp);
+  }
+
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _otpController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -235,6 +242,9 @@ class _SignupPageState extends State<SignupPage> {
       });
 
       if (response.statusCode == 200 || response.statusCode == 201) {
+        // 퍼널: 계정 생성 성공 1회당 1번. 실패·재시도는 기록하지 않는다.
+        unawaited(AnalyticsService.instance
+            .logEvent(AnalyticsEvents.signUp, {AnalyticsParams.method: 'email'}));
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('회원가입이 완료되었습니다!')),

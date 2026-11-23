@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/analytics/analytics_service.dart';
 import '../../../../core/services/api_client.dart';
 import '../../data/services/series_api_service.dart';
 import 'frame_entry_page.dart';
@@ -29,6 +30,7 @@ class _GameModePageState extends State<GameModePage> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.instance.logScreen(AnalyticsScreens.gameMode);
     _loadClubAccess();
   }
 

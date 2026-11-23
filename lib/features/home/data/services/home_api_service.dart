@@ -1,3 +1,4 @@
+import '../../../../core/services/analytics/funnel_tracker.dart';
 import '../../../../core/services/api_client.dart';
 import '../models/home_dashboard_data.dart';
 
@@ -22,6 +23,13 @@ class HomeApiService {
       final statsRes = await statsFuture;
       final groupsData = await groupsFuture;
       final monthlyFrameData = await monthlyFrameFuture;
+
+      // 퍼널 (업무 #42): has_club 갱신 + 클럽 생성·가입 '확정' 판정.
+      // 조회 실패(null)면 아무것도 하지 않는다.
+      if (groupsData is List) {
+        // ignore: unawaited_futures
+        FunnelTracker.instance.reconcileClubs(groupsData, userId);
+      }
 
       final profile = profileRes.data ?? {};
       final stats = statsRes.data ?? {};
