@@ -13,6 +13,7 @@ import 'core/services/ads_service.dart';
 import 'core/services/analytics/analytics_service.dart';
 import 'core/services/api_client.dart';
 import 'core/services/app_logger.dart';
+import 'core/services/auth_session.dart';
 import 'core/services/auth_token_storage.dart';
 import 'core/services/fcm_service.dart';
 import 'core/services/pending_join_requests_service.dart';
@@ -67,7 +68,8 @@ void main() async {
   // "Module config changed → SIGKILL"로 앱이 죽는 사례가 있음. 첫 프레임 이후
   // 로 미루면 그 충돌이 앱 부팅 흐름에 영향을 안 줌.
 
-  // 401 수신 시 강제 로그아웃 후 로그인 화면으로 이동
+  // 세션이 진짜로 끝났을 때(refresh 거부·재시도 401) 강제 로그아웃 후 로그인 화면으로 이동.
+  // #124: access 만료 401은 ApiClient 인터셉터가 refresh로 먼저 처리하므로 여기까지 오지 않는다.
   ApiClient.onUnauthorized = () async {
     await SessionManager.clearAll();
     // 이미 로그인 화면이면 다시 push하지 않는다 (이중 렌더 방지).
@@ -157,6 +159,11 @@ class _BowlingAppState extends State<BowlingApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // #124: 자동 로그인이면 레거시 토큰 1회 전환 → access 선제 갱신.
+    // await하지 않는다(첫 프레임을 막지 않음). 오프라인이면 아무 것도 하지 않는다.
+    if (widget.initialUserId != null) {
+      unawaited(AuthSession.instance.onAppForeground());
+    }
     // 첫 프레임 이후 잠깐 늦춰 AdMob SDK init. iOS ATT 시스템 프롬프트가
     // 앱 active 직후 너무 이른 타이밍에 누락되는 것을 피한다.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -212,6 +219,8 @@ class _BowlingAppState extends State<BowlingApp> with WidgetsBindingObserver {
     // 백그라운드 → 포어그라운드 복귀 시점에 FCM 토큰 재검증.
     // 사용자가 OS 설정에서 권한을 늦게 켰거나 등록 시도가 누적 실패한 경우 자동 복구.
     if (state == AppLifecycleState.resumed) {
+      // #124: 복귀 시 세션 갱신을 먼저 걸어 둔다(single-flight라 중복 호출 안전).
+      unawaited(AuthSession.instance.onAppForeground());
       FcmService.instance.reverifyTokenRegistration();
     }
   }

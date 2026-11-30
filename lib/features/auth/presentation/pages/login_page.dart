@@ -10,7 +10,7 @@ import '../../../../core/services/analytics/analytics_service.dart';
 import '../../../../core/services/analytics/funnel_tracker.dart';
 import '../../../../core/services/api_client.dart';
 import '../../../../core/services/app_logger.dart';
-import '../../../../core/services/auth_token_storage.dart';
+import '../../../../core/services/auth_session.dart';
 import '../../../../core/services/fcm_service.dart';
 import '../../../../core/services/session_manager.dart';
 import '../../../../core/services/unread_notifications_service.dart';
@@ -144,9 +144,10 @@ class _LoginPageState extends State<LoginPage> {
         final userId = userMap['id'];
         final nickname = userMap['nickname'];
 
-        // JWT 먼저 저장해야 이후 요청에 Authorization 헤더가 부착됨
+        // JWT 먼저 저장해야 이후 요청에 Authorization 헤더가 부착됨.
+        // #124: 새 서버는 refresh_token도 준다 → 보안 저장소에 함께 저장(옛 서버면 access만).
         if (accessToken != null && accessToken.isNotEmpty) {
-          await AuthTokenStorage.save(accessToken);
+          await AuthSession.saveLoginResponse(data);
           // 직전 세션의 401 가드를 해제하여 새 세션에서 재무장될 수 있도록 한다.
           ApiClient.resetUnauthorizedGuard();
         }

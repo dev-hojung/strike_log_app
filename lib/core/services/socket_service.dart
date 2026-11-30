@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import 'api_client.dart';
 import 'app_logger.dart';
+import 'auth_session.dart';
 import 'auth_token_storage.dart';
 
 /// Socket.IO 클라이언트 싱글톤 서비스
@@ -23,9 +24,16 @@ class SocketService {
   ///
   /// 서버가 unreachable일 때 socket.io_client가 자동 재연결을 영원히 반복해
   /// UI가 "연결 중..." 에 멈추는 문제를 방지하기 위해 [timeout] 초 후 실패 처리.
-  Future<void> connect({Duration timeout = const Duration(seconds: 10)}) {
+  Future<void> connect({Duration timeout = const Duration(seconds: 10)}) async {
     if (_socket != null && _socket!.connected) {
-      return Future.value();
+      return;
+    }
+
+    // #124: handshake 전에 access를 선제 갱신(만료 5분 전이면 refresh). 실패해도 연결은 시도한다.
+    try {
+      await AuthSession.instance.ensureFreshAccessToken().timeout(timeout);
+    } catch (e) {
+      AppLogger.info('[Socket] pre-connect refresh skipped: ${e.runtimeType}');
     }
 
     // 기존 소켓이 남아있다면 정리 (disconnect되었지만 null화 안 된 케이스 방어)
@@ -35,30 +43,40 @@ class SocketService {
     }
 
     final completer = Completer<void>();
+    _authRetried = false;
 
     // 백엔드 GameRoomsGateway.handleConnection이 handshake.auth.token으로 JWT를 검증한다.
-    // 토큰이 없으면 즉시 disconnect되므로 connect 시점에 반드시 전달.
-    final accessToken = AuthTokenStorage.current;
-    _socket = IO.io(ApiClient.baseUrl, <String, dynamic>{
+    // #124: auth를 함수로 넘겨 연결·자동 재연결·수동 재연결 때마다 **현재** 토큰을 읽게 한다
+    // (예전에는 connect 순간의 토큰이 고정돼 재연결도 만료 토큰을 썼다).
+    final socket = IO.io(ApiClient.baseUrl, <String, dynamic>{
       'transports': ['websocket'],
       'autoConnect': true,
       // 자동 재연결 제한 (무한 재시도로 완료 실패가 묻히는 것 방지)
       'reconnectionAttempts': 3,
       'timeout': timeout.inMilliseconds,
-      if (accessToken != null && accessToken.isNotEmpty)
-        'auth': {'token': accessToken},
+      'auth': (dynamic cb) {
+        final token = AuthTokenStorage.current;
+        cb(token != null && token.isNotEmpty ? {'token': token} : <String, dynamic>{});
+      },
     });
+    _socket = socket;
 
-    _socket!.onConnect((_) {
-      AppLogger.info('[Socket] Connected: ${_socket!.id}');
+    socket.onConnect((_) {
+      AppLogger.info('[Socket] Connected: ${socket.id}');
       if (!completer.isCompleted) completer.complete();
     });
 
-    _socket!.onAny((event, data) {
+    socket.onAny((event, data) {
+      // 데이터에 토큰은 실리지 않는다(서버 error 이벤트는 message·code만).
       AppLogger.info('[Socket] Event: $event, Data: $data');
-      // 소켓 에러 이벤트 중 club_trial_expired 처리 — ApiClient의 동일 콜백으로 위임
-      if (event == 'error' && data is Map && data['code'] == 'club_trial_expired') {
-        ApiClient.onClubTrialExpired?.call();
+      if (event == 'error' && data is Map) {
+        final code = data['code'];
+        // 소켓 에러 이벤트 중 club_trial_expired 처리 — ApiClient의 동일 콜백으로 위임
+        if (code == 'club_trial_expired') {
+          ApiClient.onClubTrialExpired?.call();
+        } else if (code == 'token_expired' || code == 'token_invalid') {
+          unawaited(_refreshAndReconnect(socket));
+        }
       }
     });
 
@@ -72,7 +90,7 @@ class SocketService {
     });
 
     // 최종 안전장치: timeout 시 에러로 완료. 호출 측에서 catch로 스낵바·상태 복구.
-    return completer.future.timeout(
+    return await completer.future.timeout(
       timeout,
       onTimeout: () {
         _socket?.dispose();
@@ -83,6 +101,29 @@ class SocketService {
         );
       },
     );
+  }
+
+  /// 서버가 handshake 토큰을 만료·무효로 끊었을 때 refresh 후 **1회만** 재연결한다 (#124).
+  /// - refresh 거부 → 강제 로그아웃 / 네트워크 실패 → 재연결하지 않음(기존 연결 실패 UI)
+  bool _authRetried = false;
+
+  Future<void> _refreshAndReconnect(IO.Socket socket) async {
+    if (_authRetried) return;
+    _authRetried = true;
+    final result = await AuthSession.instance.refresh();
+    if (!identical(_socket, socket)) return; // 그 사이 disconnect/재연결됨
+    switch (result) {
+      case RefreshResult.success:
+        AppLogger.info('[Socket] token refreshed — reconnecting once');
+        // auth 함수가 새 토큰을 읽는다. 서버가 끊은 연결은 자동 재연결되지 않으므로 직접 연결.
+        socket.connect();
+        break;
+      case RefreshResult.rejected:
+        ApiClient.handleSessionRejected('refresh_rejected');
+        break;
+      case RefreshResult.transientFailure:
+        break;
+    }
   }
 
   /// 방 생성. mode='bet'이면 핸디캡/내기 메모/최대 인원도 함께 전달.

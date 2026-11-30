@@ -2,7 +2,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/game/data/services/game_draft_repository.dart';
 import '../../features/home/presentation/pages/home_dashboard_page.dart';
+import 'auth_session.dart';
 import 'auth_token_storage.dart';
+import 'refresh_token_storage.dart';
 import 'socket_service.dart';
 import 'unread_notifications_service.dart';
 import 'user_profile_cache.dart';
@@ -20,8 +22,13 @@ class SessionManager {
     // 이전 유저의 방 이벤트를 계속 수신하므로 토큰 폐기 전에 끊는다.
     SocketService().disconnect();
 
-    // 토큰 / 프로필 캐시
+    // 진행 중인 refresh/upgrade 응답이 새 세션에 저장되지 않게 세대를 올린다 (#124).
+    AuthSession.instance.onSessionCleared();
+
+    // 토큰 / 프로필 캐시. refresh 토큰도 함께 지운다 (#124).
+    // ⚠️ refresh 성공 경로에서는 이 함수를 절대 호출하지 않는다 — 로그아웃·refresh 거부·재로그인 직전 전용.
     await AuthTokenStorage.clear();
+    await RefreshTokenStorage.clear();
     await UserProfileCache.clear();
 
     // 전역 ValueNotifier 리셋

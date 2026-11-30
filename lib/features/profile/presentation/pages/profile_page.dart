@@ -8,12 +8,14 @@ import '../../../../core/services/ads_service.dart';
 import '../../../../core/services/api_client.dart';
 import '../../../../core/widgets/ad_diagnostics_page.dart';
 import '../../../../core/services/app_logger.dart';
+import '../../../../core/services/auth_session.dart';
 import '../../../../core/services/fcm_service.dart';
 import '../../../../core/services/image_upload_service.dart';
 import '../../../../core/services/session_manager.dart';
 import '../../../../core/services/user_profile_cache.dart';
 import '../../../../core/widgets/avatar_image.dart';
 import '../../../auth/presentation/pages/login_page.dart';
+import '../../../group/data/services/group_creation_requests_service.dart';
 import '../../../group/presentation/pages/admin_creation_requests_page.dart';
 import 'account_settings_page.dart';
 import '../../../help/presentation/pages/help_page.dart';
@@ -31,6 +33,9 @@ class _ProfilePageState extends State<ProfilePage> {
   Map<String, dynamic>? _profile;
   bool _fetchFailed = false;
   bool _isUploadingImage = false;
+
+  /// 관리자 전용: 미처리(PENDING) 클럽 생성 신청 건수 (#123). 0이면 표시 안 함.
+  int _pendingCreationCount = 0;
 
   @override
   void initState() {
@@ -58,6 +63,9 @@ class _ProfilePageState extends State<ProfilePage> {
             _fetchFailed = false;
           });
         }
+        if (profile['is_platform_admin'] == true) {
+          await _loadPendingCreationCount();
+        }
       }
     } catch (e, st) {
       AppLogger.captureError(e, stackTrace: st, context: 'profile.fetch');
@@ -65,6 +73,13 @@ class _ProfilePageState extends State<ProfilePage> {
         setState(() => _fetchFailed = true);
       }
     }
+  }
+
+  /// 관리자 도구 타일에 표시할 미처리 신청 건수. 실패하면 0(표시 안 함).
+  Future<void> _loadPendingCreationCount() async {
+    final pending =
+        await GroupCreationRequestsService().listForAdmin(status: 'pending');
+    if (mounted) setState(() => _pendingCreationCount = pending.length);
   }
 
   /// 아바타 탭 시 ActionSheet → 갤러리/카메라 선택 → 압축 → Storage 업로드 → PATCH.
@@ -153,6 +168,8 @@ class _ProfilePageState extends State<ProfilePage> {
     if (userId != null) {
       await FcmService.instance.clearTokenOnServer(userId);
     }
+    // #124: 서버의 이 기기 refresh 세션 폐기 (best-effort, 최대 3초). 실패해도 로그아웃은 진행.
+    await AuthSession.instance.logoutRemote();
     // 세션 관련 모든 로컬 상태를 일괄 정리 (대시보드 static 캐시 포함)
     await SessionManager.clearAll();
 
@@ -425,13 +442,14 @@ class _ProfilePageState extends State<ProfilePage> {
               secondaryTextColor,
               borderColor,
               isLast: true,
+              badgeCount: _pendingCreationCount,
               onTap: () {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (_) => const AdminCreationRequestsPage(),
                   ),
-                );
+                ).then((_) => _loadPendingCreationCount());
               },
             ),
           ),
@@ -493,7 +511,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _buildSettingsTile(
       String title, IconData icon, Color textColor, Color secondaryTextColor, Color borderColor,
-      {bool isLast = false, VoidCallback? onTap}) {
+      {bool isLast = false, VoidCallback? onTap, int badgeCount = 0}) {
     return Container(
       decoration: BoxDecoration(
         border: isLast ? null : Border(bottom: BorderSide(color: borderColor.withValues(alpha: 0.5))),
@@ -508,7 +526,30 @@ class _ProfilePageState extends State<ProfilePage> {
             fontWeight: FontWeight.w500,
           ),
         ),
-        trailing: Icon(Symbols.chevron_right, color: Colors.grey[400]),
+        trailing: badgeCount > 0
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '대기 $badgeCount건',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Symbols.chevron_right, color: Colors.grey[400]),
+                ],
+              )
+            : Icon(Symbols.chevron_right, color: Colors.grey[400]),
         onTap: onTap ?? () {},
       ),
     );

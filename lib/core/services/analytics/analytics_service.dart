@@ -19,6 +19,17 @@ abstract class AnalyticsEvents {
   /// 클럽 가입 **신청** 성공. 확정 지표(`club_join`)와 섞어 쓰지 않는다.
   static const clubJoinRequest = 'club_join_request';
   static const repeatRecord7d = 'repeat_record_7d';
+
+  /// 세션 갱신 결과 (#124). result: success | rejected | transient
+  static const authRefresh = 'auth_refresh';
+
+  /// 레거시(7일) 토큰 → refresh 세션 1회 전환 (#124).
+  /// result: success | expired | conflict | transient
+  static const authLegacyUpgrade = 'auth_legacy_upgrade';
+
+  /// 사용자가 누르지 않은 강제 로그아웃 (#124).
+  /// reason: refresh_rejected | no_refresh | retry_401
+  static const authForcedLogout = 'auth_forced_logout';
 }
 
 /// 이벤트 파라미터 이름.
@@ -29,6 +40,8 @@ abstract class AnalyticsParams {
   static const inputDurationBucket = 'input_duration_bucket';
   static const via = 'via';
   static const daysSinceFirst = 'days_since_first';
+  static const result = 'result';
+  static const reason = 'reason';
 }
 
 /// 사용자 속성 이름.
@@ -129,6 +142,9 @@ class AnalyticsService {
     AnalyticsEvents.clubJoin: {AnalyticsParams.via},
     AnalyticsEvents.clubJoinRequest: {AnalyticsParams.via},
     AnalyticsEvents.repeatRecord7d: {AnalyticsParams.daysSinceFirst},
+    AnalyticsEvents.authRefresh: {AnalyticsParams.result},
+    AnalyticsEvents.authLegacyUpgrade: {AnalyticsParams.result},
+    AnalyticsEvents.authForcedLogout: {AnalyticsParams.reason},
   };
 
   static const Set<String> allowedUserProps = {AnalyticsUserProps.hasClub};
