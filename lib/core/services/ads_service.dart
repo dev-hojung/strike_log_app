@@ -31,10 +31,10 @@ class AdsService {
   static const _releaseInterstitialIos =
       'ca-app-pub-2629679506425191/1756589313';
 
-  // 실제 배너 단위 ID — 대표 승인(A1) 후 AdMob에서 만들어 채운다.
-  // 비어 있으면 release 빌드에서 배너를 띄우지 않는다(슬롯이 접힘).
-  static const _releaseBannerAndroid = '';
-  static const _releaseBannerIos = '';
+  // 실제 배너 단위 ID (release 전용, 대표 생성 2026-12-01).
+  // 비우면 release 빌드에서 배너를 띄우지 않는다(슬롯이 접힘).
+  static const _releaseBannerAndroid = 'ca-app-pub-2629679506425191/1318192658';
+  static const _releaseBannerIos = 'ca-app-pub-2629679506425191/5833646028';
 
   // Google 공식 테스트 ID
   static const _testInterstitialAndroid =
