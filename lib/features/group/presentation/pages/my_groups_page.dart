@@ -323,7 +323,7 @@ class _MyGroupsPageState extends State<MyGroupsPage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '관리자 승인 후 클럽이 생성됩니다.\n보통 24시간 안에 결과를 알림으로 알려드려요.',
+                    '관리자 승인 후 클럽이 생성됩니다.\n보통 24시간 안에 검토하며, 결과는 알림으로 알려드려요.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 14,
