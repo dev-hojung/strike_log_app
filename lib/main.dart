@@ -20,10 +20,12 @@ import 'core/services/pending_join_requests_service.dart';
 import 'core/services/session_manager.dart';
 import 'core/services/unread_notifications_service.dart';
 import 'core/services/user_profile_cache.dart';
+import 'core/services/version_gate.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/main_container.dart';
 import 'features/auth/presentation/pages/login_page.dart';
 import 'features/badges/data/services/badges_api_service.dart';
+import 'features/force_update/force_update_page.dart';
 import 'features/inquiry/presentation/widgets/trial_expired_dialog.dart';
 
 /// 앱 전역 RouteObserver.
@@ -106,6 +108,10 @@ void main() async {
       }
     }
 
+    // 1-1) 최소 지원 버전 확인 (#174). Firebase 초기화와 동시에 돌린다(상한 2초).
+    //      실패·시간 초과·이상한 값이면 allowed(fail-open)라 앱 진입을 막지 않는다.
+    final versionFuture = VersionGate.instance.check();
+
     // 2) Firebase 기본 초기화. FCM 권한 요청은 ATT보다 먼저 뜨지 않도록
     // 첫 화면 렌더링 후 AdsService 초기화가 끝난 뒤 실행한다.
     try {
@@ -117,7 +123,13 @@ void main() async {
     // 퍼널 계측(업무 #42). Firebase 실패 시 내부에서 no-op으로 남는다.
     await AnalyticsService.instance.init();
 
-    runApp(BowlingApp(initialHome: autoLoginHome, initialUserId: autoUserId));
+    final versionResult = await versionFuture;
+
+    runApp(BowlingApp(
+      initialHome: autoLoginHome,
+      initialUserId: autoUserId,
+      forceUpdate: versionResult.isBlocked ? versionResult : null,
+    ));
   }
 
   if (sentryDsn != null && sentryDsn.isNotEmpty) {
@@ -140,13 +152,26 @@ void main() async {
 /// [MaterialApp]을 설정하고, 테마 및 라우팅을 관리합니다.
 /// 저장된 JWT + user_id가 모두 유효하면 [MainContainer]로 자동 진입, 아니면 [LoginPage].
 class BowlingApp extends StatefulWidget {
-  const BowlingApp({super.key, this.initialHome, this.initialUserId});
+  const BowlingApp({
+    super.key,
+    this.initialHome,
+    this.initialUserId,
+    this.forceUpdate,
+    this.versionGate,
+  });
 
   /// 앱 시작 시 표시할 첫 화면. null이면 [LoginPage] (자동 로그인 미해당).
   final Widget? initialHome;
 
   /// 자동 로그인된 사용자 ID. 있으면 FCM 토큰/카운트 동기화를 이어서 수행한다.
   final String? initialUserId;
+
+  /// 시작 시 최소 지원 버전 확인에서 차단(blocked)됐으면 그 결과 (#174).
+  /// null이 아니면 첫 화면이 [ForceUpdatePage]이고, 광고·FCM·세션 갱신 등을 시작하지 않는다.
+  final VersionGateResult? forceUpdate;
+
+  /// 테스트용 주입. null이면 [VersionGate.instance].
+  final VersionGate? versionGate;
 
   @override
   State<BowlingApp> createState() => _BowlingAppState();
@@ -155,10 +180,20 @@ class BowlingApp extends StatefulWidget {
 class _BowlingAppState extends State<BowlingApp> with WidgetsBindingObserver {
   bool _postFrameServicesStarted = false;
 
+  /// 강제 업데이트 화면이 떠 있는 상태 (#174).
+  late bool _blocked = widget.forceUpdate != null;
+  bool _versionChecking = false;
+
+  VersionGate get _gate => widget.versionGate ?? VersionGate.instance;
+
+  Widget get _normalHome => widget.initialHome ?? const LoginPage();
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // #174: 차단 상태면 세션 갱신·광고·FCM 등 어떤 후속 서비스도 시작하지 않는다.
+    if (_blocked) return;
     // #124: 자동 로그인이면 레거시 토큰 1회 전환 → access 선제 갱신.
     // await하지 않는다(첫 프레임을 막지 않음). 오프라인이면 아무 것도 하지 않는다.
     if (widget.initialUserId != null) {
@@ -177,7 +212,7 @@ class _BowlingAppState extends State<BowlingApp> with WidgetsBindingObserver {
   }
 
   void _startPostFrameServices() {
-    if (_postFrameServicesStarted) return;
+    if (_blocked || _postFrameServicesStarted) return;
     _postFrameServicesStarted = true;
     unawaited(_initializePostFrameServices());
   }
@@ -205,8 +240,56 @@ class _BowlingAppState extends State<BowlingApp> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// 복귀 시 최소 지원 버전 재확인 (#174, PRD 3-4).
+  /// - 강제 화면에서 복귀: 항상 확인 → allowed면 정상 첫 화면으로 교체 + 미뤘던 서비스 시작.
+  /// - 일반 화면에서 복귀: 마지막 확인 후 1시간이 지났을 때만 확인 → blocked면 강제 화면으로 교체.
+  /// - 오류·시간 초과는 현재 상태를 유지한다.
+  Future<void> _recheckVersionOnResume() async {
+    if (_versionChecking) return;
+    if (!_blocked && !_gate.shouldRecheckOnResume()) return;
+    _versionChecking = true;
+    try {
+      final result = await _gate.check();
+      if (!mounted) return;
+      final nav = appNavigatorKey.currentState;
+      if (_blocked) {
+        if (result.status == VersionGateStatus.allowed &&
+            result.reason == VersionGateReason.checked) {
+          _blocked = false;
+          nav?.pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => _normalHome),
+            (_) => false,
+          );
+          if (widget.initialUserId != null) {
+            unawaited(AuthSession.instance.onAppForeground());
+          }
+          _startPostFrameServices();
+        }
+      } else if (result.isBlocked && !ForceUpdatePage.isActive) {
+        _blocked = true;
+        nav?.pushAndRemoveUntil(
+          MaterialPageRoute(
+            builder: (_) => ForceUpdatePage(
+              version: result.version,
+              currentBuild: result.currentBuild,
+              minBuild: result.minBuild,
+            ),
+          ),
+          (_) => false,
+        );
+      }
+    } finally {
+      _versionChecking = false;
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_recheckVersionOnResume());
+    }
+    // #174: 강제 화면이 떠 있는 동안에는 광고·세션·FCM 처리를 하지 않는다.
+    if (_blocked) return;
     // 광고 세션 판정: 백그라운드 30분 이상 후 복귀면 새 세션(AdPolicy).
     if (state == AppLifecycleState.paused) {
       AdsService.instance.onAppPaused();
@@ -240,7 +323,13 @@ class _BowlingAppState extends State<BowlingApp> with WidgetsBindingObserver {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [Locale('ko'), Locale('en')],
-      home: widget.initialHome ?? const LoginPage(),
+      home: widget.forceUpdate != null
+          ? ForceUpdatePage(
+              version: widget.forceUpdate!.version,
+              currentBuild: widget.forceUpdate!.currentBuild,
+              minBuild: widget.forceUpdate!.minBuild,
+            )
+          : _normalHome,
       navigatorKey: appNavigatorKey,
       navigatorObservers: [appRouteObserver],
     );

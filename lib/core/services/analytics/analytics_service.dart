@@ -30,6 +30,12 @@ abstract class AnalyticsEvents {
   /// 사용자가 누르지 않은 강제 로그아웃 (#124).
   /// reason: refresh_rejected | no_refresh | retry_401
   static const authForcedLogout = 'auth_forced_logout';
+
+  /// 강제 업데이트 화면 노출 (#174). current_build, min_build (숫자 문자열)
+  static const forceUpdateShown = 'force_update_shown';
+
+  /// 강제 업데이트 화면의 업데이트 버튼 탭 (#174).
+  static const forceUpdateStoreTap = 'force_update_store_tap';
 }
 
 /// 이벤트 파라미터 이름.
@@ -42,6 +48,8 @@ abstract class AnalyticsParams {
   static const daysSinceFirst = 'days_since_first';
   static const result = 'result';
   static const reason = 'reason';
+  static const currentBuild = 'current_build';
+  static const minBuild = 'min_build';
 }
 
 /// 사용자 속성 이름.
@@ -145,6 +153,11 @@ class AnalyticsService {
     AnalyticsEvents.authRefresh: {AnalyticsParams.result},
     AnalyticsEvents.authLegacyUpgrade: {AnalyticsParams.result},
     AnalyticsEvents.authForcedLogout: {AnalyticsParams.reason},
+    AnalyticsEvents.forceUpdateShown: {
+      AnalyticsParams.currentBuild,
+      AnalyticsParams.minBuild,
+    },
+    AnalyticsEvents.forceUpdateStoreTap: {},
   };
 
   static const Set<String> allowedUserProps = {AnalyticsUserProps.hasClub};
