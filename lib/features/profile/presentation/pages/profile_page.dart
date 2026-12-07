@@ -77,9 +77,18 @@ class _ProfilePageState extends State<ProfilePage> {
 
   /// 관리자 도구 타일에 표시할 미처리 신청 건수. 실패하면 0(표시 안 함).
   Future<void> _loadPendingCreationCount() async {
-    final pending =
-        await GroupCreationRequestsService().listForAdmin(status: 'pending');
-    if (mounted) setState(() => _pendingCreationCount = pending.length);
+    try {
+      final pending =
+          await GroupCreationRequestsService().listForAdmin(status: 'pending');
+      if (mounted) setState(() => _pendingCreationCount = pending.length);
+    } on CreationRequestsLoadException catch (e, st) {
+      // 배지는 0(표시 안 함)으로 두고, 원인 추적용으로 오류만 남긴다 (#168).
+      if (!e.isUnauthorized) {
+        AppLogger.captureError(e,
+            stackTrace: st, context: 'profile.pending_creation_count');
+      }
+      if (mounted) setState(() => _pendingCreationCount = 0);
+    }
   }
 
   /// 아바타 탭 시 ActionSheet → 갤러리/카메라 선택 → 압축 → Storage 업로드 → PATCH.

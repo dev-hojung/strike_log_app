@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:dio/dio.dart' show Options;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../../../core/constants/app_colors.dart';
@@ -6,6 +7,8 @@ import '../../../../core/services/analytics/analytics_service.dart';
 import '../../../../core/services/api_client.dart';
 import '../../../legal/presentation/pages/privacy_policy_page.dart';
 import '../../../legal/presentation/pages/terms_of_service_page.dart';
+import '../signup_error.dart';
+import 'forgot_password_page.dart';
 
 /// 앱의 회원가입 화면을 담당하는 페이지입니다.
 ///
@@ -13,6 +16,9 @@ import '../../../legal/presentation/pages/terms_of_service_page.dart';
 /// - 이메일 인증 (OTP 발송 및 검증)
 /// - 설정할 비밀번호, 닉네임 입력 폼
 /// - 기존 계정으로 돌아가는 로그인 링크
+///
+/// 로그인 화면으로 돌아갈 때(가입 성공, "이미 가입된 이메일" 안내의 로그인하기)
+/// 이메일 문자열을 pop 결과로 넘긴다. 로그인 화면은 그 값으로 이메일 칸을 채운다. (#170)
 class SignupPage extends StatefulWidget {
   const SignupPage({super.key});
 
@@ -90,7 +96,9 @@ class _SignupPageState extends State<SignupPage> {
   ///
   /// strike_log_api 연동하여 이메일 OTP 전송
   Future<void> _sendOtpCode() async {
-    String email = _emailController.text.trim();
+    // #170: 같은 프레임 연타로 두 번 호출되는 것을 막는다.
+    if (_isLoading) return;
+    String email = normalizeSignupEmail(_emailController.text);
     if (email.isEmpty || !email.contains('@')) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('올바른 이메일 주소를 입력해주세요.')),
@@ -128,7 +136,7 @@ class _SignupPageState extends State<SignupPage> {
         _isLoading = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('발송 실패: $e')),
+        SnackBar(content: Text('발송 실패: ${signupErrorMessage(e)}')),
       );
     }
   }
@@ -137,7 +145,8 @@ class _SignupPageState extends State<SignupPage> {
   ///
   /// strike_log_api 연동하여 OTP 검증
   Future<void> _verifyOtp() async {
-    String email = _emailController.text.trim();
+    if (_isLoading) return;
+    String email = normalizeSignupEmail(_emailController.text);
     String otpCode = _otpController.text.trim();
 
     if (otpCode.length < 6) {
@@ -189,6 +198,8 @@ class _SignupPageState extends State<SignupPage> {
   ///
   /// strike_log_api 연동하여 회원가입 진행
   Future<void> _signUp() async {
+    // #170: 버튼 비활성화는 다음 프레임에 적용되므로, 진행 중이면 여기서 한 번 더 막는다.
+    if (_isLoading) return;
     if (!_isEmailVerified) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('먼저 이메일 인증을 완료해주세요.')),
@@ -203,7 +214,7 @@ class _SignupPageState extends State<SignupPage> {
       return;
     }
 
-    String email = _emailController.text.trim();
+    String email = normalizeSignupEmail(_emailController.text);
     String password = _passwordController.text.trim();
     String passwordConfirm = _passwordConfirmController.text.trim();
     String nickname = _nicknameController.text.trim();
@@ -235,11 +246,20 @@ class _SignupPageState extends State<SignupPage> {
 
     try {
       final dio = ApiClient().dio;
-      final response = await dio.post('/users/signup', data: {
-        'email': email,
-        'password': password,
-        'nickname': nickname,
-      });
+      final response = await dio.post(
+        '/users/signup',
+        data: {
+          'email': email,
+          'password': password,
+          'nickname': nickname,
+          // #171: 서버가 verify-otp를 통과한 같은 코드인지 확인하고 1회 소비한다.
+          // 인증 뒤 코드 입력칸은 숨겨지지만 컨트롤러 값은 남아 있다.
+          'code': _otpController.text.trim(),
+        },
+        // 비밀번호 해시·세션 생성으로 기본 10초보다 오래 걸릴 수 있다.
+        // 앱만 시간 초과로 실패하고 서버는 가입을 끝내 재시도가 409가 되는 일을 줄인다. (#170)
+        options: Options(receiveTimeout: const Duration(seconds: 30)),
+      );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         // 퍼널: 계정 생성 성공 1회당 1번. 실패·재시도는 기록하지 않는다.
@@ -247,9 +267,9 @@ class _SignupPageState extends State<SignupPage> {
             .logEvent(AnalyticsEvents.signUp, {AnalyticsParams.method: 'email'}));
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('회원가입이 완료되었습니다!')),
+            const SnackBar(content: Text(SignupStrings.success)),
           );
-          Navigator.pop(context); // 로그인 페이지로 이동
+          Navigator.pop(context, email); // 로그인 페이지로 이동 (이메일 미리 채움)
         }
       } else {
         throw Exception('회원가입 실패: 서버 응답 오류');
@@ -259,8 +279,62 @@ class _SignupPageState extends State<SignupPage> {
       setState(() {
         _isLoading = false;
       });
+      final failure = classifySignupFailure(e);
+      if (failure == SignupFailure.emailTaken) {
+        await _showEmailTakenDialog(email);
+        return;
+      }
+      if (failure == SignupFailure.notVerified) {
+        // #171: 인증이 만료·소비됨 → 인증번호 받기부터 다시. 입력한 비밀번호·닉네임은 유지한다.
+        _timer?.cancel();
+        setState(() {
+          _isEmailVerified = false;
+          _isCodeSent = false;
+          _otpController.clear();
+          _remainingTime = 180;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(SignupStrings.verificationExpired)),
+        );
+        return;
+      }
+      // 원시 예외 문자열("DioException …")은 보여 주지 않는다. (#170)
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('오류 발생: $e')),
+        SnackBar(content: Text(signupErrorMessage(e))),
+      );
+    }
+  }
+
+  /// 409 "이미 가입된 이메일" 안내. 로그인하기 / 비밀번호 찾기 / 닫기. (#170)
+  Future<void> _showEmailTakenDialog(String email) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(SignupStrings.emailTakenTitle),
+        content: const Text(SignupStrings.emailTakenBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'close'),
+            child: const Text(SignupStrings.close),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'reset'),
+            child: const Text(SignupStrings.goReset),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'login'),
+            child: const Text(SignupStrings.goLogin),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'login') {
+      Navigator.pop(context, email);
+    } else if (choice == 'reset') {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const ForgotPasswordPage()),
       );
     }
   }

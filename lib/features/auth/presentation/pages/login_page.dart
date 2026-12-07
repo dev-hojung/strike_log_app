@@ -477,7 +477,12 @@ class _LoginPageState extends State<LoginPage> {
                             context,
                             MaterialPageRoute(
                                 builder: (context) => const SignupPage()),
-                          ).then((_) {
+                          ).then((result) {
+                            // #170: 가입 화면이 이메일을 넘기면 이메일 칸을 채운다.
+                            if (mounted && result is String && result.isNotEmpty) {
+                              _emailController.text = result;
+                              _passwordController.clear();
+                            }
                             // 회원가입 페이지에서 돌아올 때 스크롤 상단으로 초기화
                             if (mounted && _scrollController.hasClients) {
                               _scrollController.animateTo(

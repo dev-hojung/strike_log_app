@@ -18,6 +18,25 @@ class CreationRequestFailedException implements Exception {
   String toString() => message;
 }
 
+/// 신청 목록 조회 실패 (#168). 화면에서 "0건"과 "불러오지 못함"을 구분하는 데 쓴다.
+class CreationRequestsLoadException implements Exception {
+  final int? statusCode;
+  final String message;
+  final String context;
+  const CreationRequestsLoadException({
+    this.statusCode,
+    required this.message,
+    required this.context,
+  });
+
+  /// 401(세션 만료)은 ApiClient가 로그아웃으로 처리하므로 오류 리포트에서 뺀다.
+  bool get isUnauthorized => statusCode == 401;
+
+  @override
+  String toString() =>
+      'CreationRequestsLoadException($context, status=$statusCode): $message';
+}
+
 /// 클럽 생성 신청 REST 래퍼.
 ///
 /// 백엔드 엔드포인트 (JWT 인증 기준 — 서버가 토큰의 user.id로 식별):
@@ -28,7 +47,11 @@ class CreationRequestFailedException implements Exception {
 /// - POST   /groups/creation-requests/:id/reject   [ADMIN]
 /// - POST   /groups/creation-requests/:id/cancel   본인 취소
 class GroupCreationRequestsService {
-  final ApiClient _apiClient = ApiClient();
+  /// 테스트에서 가짜 응답을 주입할 때만 넘긴다. 기본은 앱 공용 [ApiClient] (#168).
+  GroupCreationRequestsService({Dio? dio}) : _injectedDio = dio;
+
+  final Dio? _injectedDio;
+  Dio get _dio => _injectedDio ?? ApiClient().dio;
 
   /// 클럽 생성 신청.
   /// - 성공: 생성된 신청 row(Map) 반환
@@ -41,7 +64,7 @@ class GroupCreationRequestsService {
     String? coverImageUrl,
   }) async {
     try {
-      final res = await _apiClient.dio.post(
+      final res = await _dio.post(
         '/groups/creation-requests',
         data: {
           'name': name,
@@ -74,49 +97,52 @@ class GroupCreationRequestsService {
     return null;
   }
 
+  /// 내 신청 목록 (모든 상태, 최신순).
+  /// 실패하면 빈 목록 대신 [CreationRequestsLoadException]을 던진다 (#168).
+  /// 예전에는 실패를 `[]`로 삼켜 "신청이 없음"과 "조회 실패"가 구분되지 않았다.
   Future<List<Map<String, dynamic>>> listMyRequests() async {
-    try {
-      final res = await _apiClient.dio.get('/groups/creation-requests/me');
-      if (res.data is List) {
-        return (res.data as List)
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
-      }
-      return [];
-    } catch (e) {
-      // ignore: avoid_print
-      print('[listMyRequests] failed: $e');
-      return [];
-    }
+    return _getList('/groups/creation-requests/me', context: 'listMyRequests');
   }
 
+  /// [ADMIN] 상태별 신청 목록.
+  /// 실패(401/403/500/네트워크/응답 형식 오류)는 [CreationRequestsLoadException]으로 알린다 (#168).
   Future<List<Map<String, dynamic>>> listForAdmin({String? status}) async {
+    return _getList(
+      '/groups/creation-requests',
+      queryParameters: {if (status != null) 'status': status},
+      context: 'listForAdmin(status=$status)',
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> _getList(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    required String context,
+  }) async {
+    final Response res;
     try {
-      final res = await _apiClient.dio.get(
-        '/groups/creation-requests',
-        queryParameters: {
-          if (status != null) 'status': status,
-        },
+      res = await _dio.get(path, queryParameters: queryParameters);
+    } on DioException catch (e) {
+      throw CreationRequestsLoadException(
+        statusCode: e.response?.statusCode,
+        message: _extractMessage(e.response?.data) ?? e.message ?? '네트워크 오류',
+        context: context,
       );
-      if (res.data is List) {
-        return (res.data as List)
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
-      }
-      // ignore: avoid_print
-      print('[listForAdmin] unexpected payload type: ${res.data.runtimeType}');
-      return [];
-    } catch (e) {
-      // 진단: silent catch 대신 사유 노출. (401/403/네트워크 등)
-      // ignore: avoid_print
-      print('[listForAdmin] status=$status failed: $e');
-      return [];
     }
+    final data = res.data;
+    if (data is List) {
+      return data.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    throw CreationRequestsLoadException(
+      statusCode: res.statusCode,
+      message: '응답 형식 오류: ${data.runtimeType}',
+      context: context,
+    );
   }
 
   Future<bool> approve({required int requestId}) async {
     try {
-      await _apiClient.dio.post(
+      await _dio.post(
         '/groups/creation-requests/$requestId/approve',
       );
       return true;
@@ -130,7 +156,7 @@ class GroupCreationRequestsService {
     required String reason,
   }) async {
     try {
-      await _apiClient.dio.post(
+      await _dio.post(
         '/groups/creation-requests/$requestId/reject',
         data: {'reason': reason},
       );
@@ -142,7 +168,7 @@ class GroupCreationRequestsService {
 
   Future<bool> cancel({required int requestId}) async {
     try {
-      await _apiClient.dio.post(
+      await _dio.post(
         '/groups/creation-requests/$requestId/cancel',
       );
       return true;

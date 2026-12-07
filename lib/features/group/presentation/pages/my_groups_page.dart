@@ -36,6 +36,9 @@ class _MyGroupsPageState extends State<MyGroupsPage> {
   List<dynamic> _members = [];
   List<dynamic> _filteredMembers = [];
   List<Map<String, dynamic>> _pendingCreationRequests = [];
+
+  /// 내 생성 신청 조회만 실패했을 때 true (#168). 빈 화면을 "신청 없음"으로 오해하지 않게 안내한다.
+  bool _creationRequestsLoadFailed = false;
   String? _currentUserId;
   bool _isLoading = true;
   bool _sortByScore = true;
@@ -102,17 +105,15 @@ class _MyGroupsPageState extends State<MyGroupsPage> {
       }
       _currentUserId = userId;
 
-      // 클럽 목록과 생성 신청 목록을 병렬 조회 (서버는 JWT로 식별)
+      // 클럽 목록과 생성 신청 목록을 병렬 조회 (서버는 JWT로 식별).
+      // 신청 조회 실패는 클럽 화면을 막지 않도록 따로 받는다 (#168).
       final results = await Future.wait([
         ApiClient().dio.get('/groups/me'),
-        _creationRequestsService.listMyRequests(),
+        _loadMyPendingRequests(),
       ]);
       final groupsResponse = results[0] as dynamic;
-      final myRequests = results[1] as List<Map<String, dynamic>>;
-
-      final pending = myRequests
-          .where((r) => (r['status']?.toString() ?? '') == 'pending')
-          .toList();
+      final pending = results[1] as List<Map<String, dynamic>>?;
+      final requestsFailed = pending == null;
 
       final groups = groupsResponse.data is List ? groupsResponse.data : [];
       if (groupsResponse.data is List) {
@@ -125,8 +126,14 @@ class _MyGroupsPageState extends State<MyGroupsPage> {
       if (groups.isEmpty) {
         if (mounted) {
           setState(() {
-            _pendingCreationRequests = pending;
+            // 탈퇴 등으로 클럽이 없어졌을 때 이전 클럽이 남아 대기 화면을 가리지 않게 비운다 (#168).
+            _club = null;
+            _members = [];
+            _filteredMembers = [];
+            _pendingCreationRequests = pending ?? const [];
+            _creationRequestsLoadFailed = requestsFailed;
             _isLoading = false;
+            _error = null;
           });
         }
         return;
@@ -143,7 +150,8 @@ class _MyGroupsPageState extends State<MyGroupsPage> {
           _club = club;
           _members = members;
           _filteredMembers = List.from(members);
-          _pendingCreationRequests = pending;
+          _pendingCreationRequests = pending ?? const [];
+          _creationRequestsLoadFailed = requestsFailed;
           _isLoading = false;
           _error = null;
           _applySorting();
@@ -159,6 +167,22 @@ class _MyGroupsPageState extends State<MyGroupsPage> {
         _error = err;
         _isLoading = false;
       });
+    }
+  }
+
+  /// 내 심사 중(pending) 신청 목록. 조회 실패면 null (#168).
+  Future<List<Map<String, dynamic>>?> _loadMyPendingRequests() async {
+    try {
+      final all = await _creationRequestsService.listMyRequests();
+      return all
+          .where((r) => (r['status']?.toString() ?? '') == 'pending')
+          .toList();
+    } on CreationRequestsLoadException catch (e, st) {
+      if (!e.isUnauthorized) {
+        AppLogger.captureError(e,
+            stackTrace: st, context: 'my_groups_creation_requests');
+      }
+      return null;
     }
   }
 
@@ -270,8 +294,49 @@ class _MyGroupsPageState extends State<MyGroupsPage> {
                           error: _error!,
                           onRetry: _retryFetch,
                         )
-                      : _buildEmptyState(isDark))
+                      : _creationRequestsLoadFailed
+                          ? Column(
+                              children: [
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                                  child: _buildCreationRequestsLoadFailedBanner(
+                                      isDark),
+                                ),
+                                Expanded(child: _buildEmptyState(isDark)),
+                              ],
+                            )
+                          : _buildEmptyState(isDark))
               : _buildClubContent(isDark),
+    );
+  }
+
+  /// 내 생성 신청 조회 실패 안내 (#168). 다시 시도 시 전체 새로고침.
+  Widget _buildCreationRequestsLoadFailedBanner(bool isDark) {
+    return Container(
+      key: const ValueKey('creation-requests-load-failed'),
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.surfaceDark : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.orange.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Symbols.error, size: 20, color: Colors.orange),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '클럽 생성 신청 내역을 불러오지 못했어요',
+              style: TextStyle(
+                fontSize: 13,
+                color: isDark ? Colors.white : AppColors.textPrimaryLight,
+              ),
+            ),
+          ),
+          TextButton(onPressed: _retryFetch, child: const Text('다시 시도')),
+        ],
+      ),
     );
   }
 
@@ -352,6 +417,7 @@ class _MyGroupsPageState extends State<MyGroupsPage> {
     required Color surface,
     required Color textPrimary,
     required Color textSecondary,
+    String? title,
   }) {
     final name = req['name']?.toString() ?? '';
     final description = req['description']?.toString();
@@ -404,6 +470,10 @@ class _MyGroupsPageState extends State<MyGroupsPage> {
             ],
           ),
           const SizedBox(height: 12),
+          if (title != null) ...[
+            Text(title, style: TextStyle(fontSize: 12, color: textSecondary)),
+            const SizedBox(height: 4),
+          ],
           Text(
             name,
             style: TextStyle(
@@ -457,6 +527,22 @@ class _MyGroupsPageState extends State<MyGroupsPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: [
                   const SizedBox(height: 16),
+                  // 클럽에 소속된 상태에서도 내 생성 신청 심사 상태를 보여 준다 (#168).
+                  // 예전에는 클럽이 있으면 대기 신청이 화면 어디에도 나오지 않았다.
+                  if (_creationRequestsLoadFailed) ...[
+                    _buildCreationRequestsLoadFailedBanner(isDark),
+                    const SizedBox(height: 12),
+                  ],
+                  ..._pendingCreationRequests.map((req) => _buildPendingCard(
+                        req,
+                        surface: isDark ? AppColors.surfaceDark : Colors.white,
+                        textPrimary:
+                            isDark ? Colors.white : AppColors.textPrimaryLight,
+                        textSecondary: isDark
+                            ? AppColors.textSecondaryDark
+                            : AppColors.textSecondaryLight,
+                        title: '클럽 생성 신청 심사 중',
+                      )),
                   // 체험판 상태 배너
                   if (_buildTrialBanner(isDark) != null) ...[
                     _buildTrialBanner(isDark)!,

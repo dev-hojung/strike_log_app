@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/services/app_logger.dart';
 import '../../data/services/group_creation_requests_service.dart';
 
 /// 플랫폼 관리자 전용: 클럽 생성 신청 관리 페이지.
@@ -21,6 +22,12 @@ class _AdminCreationRequestsPageState extends State<AdminCreationRequestsPage>
   List<Map<String, dynamic>> _pending = [];
   List<Map<String, dynamic>> _approved = [];
   List<Map<String, dynamic>> _rejected = [];
+
+  /// 탭별 조회 실패 (#168). null이면 정상 응답(0건 포함), 값이 있으면 실패.
+  /// 예전에는 실패도 빈 목록으로 보여 "내역이 없습니다"와 구분되지 않았다.
+  CreationRequestsLoadException? _pendingError;
+  CreationRequestsLoadException? _approvedError;
+  CreationRequestsLoadException? _rejectedError;
 
   bool _isLoading = true;
 
@@ -49,18 +56,37 @@ class _AdminCreationRequestsPageState extends State<AdminCreationRequestsPage>
     }
 
     final results = await Future.wait([
-      _service.listForAdmin(status: 'pending'),
-      _service.listForAdmin(status: 'approved'),
-      _service.listForAdmin(status: 'rejected'),
+      _load('pending'),
+      _load('approved'),
+      _load('rejected'),
     ]);
     if (!mounted) return;
     setState(() {
-      _pending = results[0];
-      _approved = results[1];
-      _rejected = results[2];
+      _pending = results[0].items;
+      _pendingError = results[0].error;
+      _approved = results[1].items;
+      _approvedError = results[1].error;
+      _rejected = results[2].items;
+      _rejectedError = results[2].error;
       _isLoading = false;
     });
   }
+
+  /// 한 탭을 불러온다. 실패해도 다른 탭은 그대로 보이도록 예외를 결과로 바꾼다.
+  Future<_TabResult> _load(String status) async {
+    try {
+      return _TabResult(await _service.listForAdmin(status: status), null);
+    } on CreationRequestsLoadException catch (e, st) {
+      if (!e.isUnauthorized) {
+        AppLogger.captureError(e,
+            stackTrace: st, context: 'admin_creation_requests.$status');
+      }
+      return _TabResult(const [], e);
+    }
+  }
+
+  String _tabLabel(String name, List items, Object? error) =>
+      '$name (${error != null ? '–' : items.length})';
 
   Future<void> _approve(Map<String, dynamic> req) async {
     final id = _idOf(req);
@@ -131,9 +157,9 @@ class _AdminCreationRequestsPageState extends State<AdminCreationRequestsPage>
         bottom: TabBar(
           controller: _tabController,
           tabs: [
-            Tab(text: '대기 (${_pending.length})'),
-            Tab(text: '승인 (${_approved.length})'),
-            Tab(text: '반려 (${_rejected.length})'),
+            Tab(text: _tabLabel('대기', _pending, _pendingError)),
+            Tab(text: _tabLabel('승인', _approved, _approvedError)),
+            Tab(text: _tabLabel('반려', _rejected, _rejectedError)),
           ],
         ),
       ),
@@ -142,11 +168,56 @@ class _AdminCreationRequestsPageState extends State<AdminCreationRequestsPage>
           : TabBarView(
               controller: _tabController,
               children: [
-                _buildList(_pending, isDark, interactive: true),
-                _buildList(_approved, isDark),
-                _buildList(_rejected, isDark),
+                _pendingError != null
+                    ? _buildError(_pendingError!, isDark)
+                    : _buildList(_pending, isDark, interactive: true),
+                _approvedError != null
+                    ? _buildError(_approvedError!, isDark)
+                    : _buildList(_approved, isDark),
+                _rejectedError != null
+                    ? _buildError(_rejectedError!, isDark)
+                    : _buildList(_rejected, isDark),
               ],
             ),
+    );
+  }
+
+  /// 조회 실패 화면 (#168): "내역이 없습니다"와 구분되게 오류 코드와 다시 시도를 보여 준다.
+  Widget _buildError(CreationRequestsLoadException error, bool isDark) {
+    final sub = isDark ? Colors.white54 : Colors.black54;
+    final code = error.statusCode != null ? '오류 코드: ${error.statusCode}' : '네트워크 오류';
+    return RefreshIndicator(
+      onRefresh: _fetchAll,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          SizedBox(
+            height: 400,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '목록을 불러오지 못했어요',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : AppColors.textPrimaryLight,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text('($code)', style: TextStyle(color: sub, fontSize: 12)),
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                    onPressed: _fetchAll,
+                    child: const Text('다시 시도'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -405,4 +476,10 @@ class _RejectReasonSheetState extends State<_RejectReasonSheet> {
       ),
     );
   }
+}
+
+class _TabResult {
+  final List<Map<String, dynamic>> items;
+  final CreationRequestsLoadException? error;
+  const _TabResult(this.items, this.error);
 }
