@@ -133,4 +133,98 @@ void main() {
       );
     });
   });
+
+  group('approve (#172)', () {
+    const f2 = '신청자가 이미 다른 클럽에 가입되어 있어 승인할 수 없습니다. 신청을 반려해주세요.';
+
+    test('AC1: 2xx → ok:true, 경로 확인', () async {
+      final log = <RequestOptions>[];
+      final service = _serviceWith((_) => _json(201, {'id': 3}), log: log);
+      final r = await service.approve(requestId: 3);
+      expect(r.ok, isTrue);
+      expect(r.isMembershipConflict, isFalse);
+      expect(log.single.path, '/groups/creation-requests/3/approve');
+      expect(log.single.method, 'POST');
+    });
+
+    test('AC2: 409 + F2 → ok:false, 409, isMembershipConflict, 원문 그대로',
+        () async {
+      final service = _serviceWith((_) =>
+          _json(409, {'statusCode': 409, 'message': f2, 'error': 'Conflict'}));
+      final r = await service.approve(requestId: 1);
+      expect(r.ok, isFalse);
+      expect(r.statusCode, 409);
+      expect(r.isMembershipConflict, isTrue);
+      expect(r.message, f2);
+    });
+
+    test('AC3: message 배열 → 공백 항목 빼고 줄바꿈으로 이음', () async {
+      final service = _serviceWith((_) => _json(400, {
+            'statusCode': 400,
+            'message': ['a', ' ', 'b', 3],
+          }));
+      final r = await service.approve(requestId: 1);
+      expect(r.statusCode, 400);
+      expect(r.isMembershipConflict, isFalse);
+      expect(r.message, 'a\nb');
+    });
+
+    test('AC4: 빈 문자열·message 없음·Map 아님 → message null', () async {
+      for (final body in <Object>[
+        {'statusCode': 500, 'message': '   '},
+        {'statusCode': 500},
+        {'statusCode': 500, 'message': 42},
+        {'statusCode': 500, 'message': []},
+        'Internal Server Error',
+      ]) {
+        final service = _serviceWith((_) => _json(500, body));
+        final r = await service.approve(requestId: 1);
+        expect(r.ok, isFalse, reason: '$body');
+        expect(r.statusCode, 500, reason: '$body');
+        expect(r.message, isNull, reason: '$body');
+      }
+    });
+
+    test('AC4: 네트워크 오류 → statusCode·message 모두 null', () async {
+      final service = _serviceWith((o) => throw DioException.connectionError(
+          requestOptions: o, reason: 'offline'));
+      final r = await service.approve(requestId: 1);
+      expect(r.ok, isFalse);
+      expect(r.statusCode, isNull);
+      expect(r.message, isNull);
+    });
+  });
+
+  group('createRequest (AC6 회귀)', () {
+    test('409 → CreationRequestConflictException(서버 문구)', () async {
+      final service = _serviceWith((_) =>
+          _json(409, {'statusCode': 409, 'message': '이미 심사 중인 신청이 있습니다!'}));
+      await expectLater(
+        service.createRequest(name: 'X'),
+        throwsA(isA<CreationRequestConflictException>()
+            .having((e) => e.message, 'message', '이미 심사 중인 신청이 있습니다!')),
+      );
+    });
+
+    test('409 + message 없음 → 기본 문구', () async {
+      final service = _serviceWith((_) => _json(409, {'statusCode': 409}));
+      await expectLater(
+        service.createRequest(name: 'X'),
+        throwsA(isA<CreationRequestConflictException>()
+            .having((e) => e.message, 'message', '이미 심사 중인 신청이 있습니다.')),
+      );
+    });
+
+    test('400 + message 배열 → CreationRequestFailedException(줄바꿈 문구)', () async {
+      final service = _serviceWith((_) => _json(400, {
+            'statusCode': 400,
+            'message': ['name must be shorter', 'name should not be empty'],
+          }));
+      await expectLater(
+        service.createRequest(name: 'X'),
+        throwsA(isA<CreationRequestFailedException>().having((e) => e.message,
+            'message', 'name must be shorter\nname should not be empty')),
+      );
+    });
+  });
 }

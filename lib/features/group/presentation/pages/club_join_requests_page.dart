@@ -4,6 +4,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/pending_join_requests_service.dart';
 import '../../../../core/widgets/avatar_image.dart';
 import '../../data/services/club_join_requests_service.dart';
+import '../widgets/approval_failure_snack_bar.dart';
 
 /// 클럽장이 가입 신청을 승인/거절하는 페이지.
 class ClubJoinRequestsPage extends StatefulWidget {
@@ -43,10 +44,51 @@ class _ClubJoinRequestsPageState extends State<ClubJoinRequestsPage> {
   }
 
   Future<void> _handle(String requestId, bool approve) async {
+    if (approve) return _approve(requestId);
+    return _reject(requestId);
+  }
+
+  bool _isListed(String requestId) =>
+      _requests.any((r) => r['id'].toString() == requestId);
+
+  /// 승인 (#172): 실패하면 서버 사유를 보여 주고, 409면 "거절하기"로 바로 정리할 수 있게 한다.
+  Future<void> _approve(String requestId) async {
     setState(() => _processing.add(requestId));
-    final ok = approve
-        ? await _service.approve(widget.clubId, requestId)
-        : await _service.reject(widget.clubId, requestId);
+    final result = await _service.approve(widget.clubId, requestId);
+    if (!mounted) return;
+    setState(() {
+      _processing.remove(requestId);
+      if (result.ok) {
+        _requests.removeWhere((r) => r['id'].toString() == requestId);
+      }
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    if (result.ok) {
+      // 네비/헤더의 가입 신청 뱃지 카운트도 즉시 감소.
+      PendingJoinRequestsService.instance.decrement();
+      messenger.showSnackBar(const SnackBar(content: Text('가입을 승인했습니다.')));
+      return;
+    }
+    // 실패: 카드는 목록에 남긴다 (신청은 PENDING 유지).
+    messenger.showSnackBar(
+      approvalFailureSnackBar(
+        message: result.message ?? '처리에 실패했습니다. 다시 시도해주세요.',
+        actionLabel: result.isMembershipConflict ? '거절하기' : null,
+        onAction: () {
+          if (!mounted) return;
+          // 이미 처리 중이거나 목록에서 사라졌으면 중복 요청을 보내지 않는다.
+          if (_processing.contains(requestId) || !_isListed(requestId)) return;
+          _reject(requestId);
+        },
+      ),
+    );
+  }
+
+  /// 거절: 기존 동작·문구 그대로.
+  Future<void> _reject(String requestId) async {
+    setState(() => _processing.add(requestId));
+    final ok = await _service.reject(widget.clubId, requestId);
     if (!mounted) return;
     setState(() {
       _processing.remove(requestId);
@@ -61,9 +103,7 @@ class _ClubJoinRequestsPageState extends State<ClubJoinRequestsPage> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(ok
-              ? (approve ? '가입을 승인했습니다.' : '가입 신청을 거절했습니다.')
-              : '처리에 실패했습니다. 다시 시도해주세요.'),
+          content: Text(ok ? '가입 신청을 거절했습니다.' : '처리에 실패했습니다. 다시 시도해주세요.'),
         ),
       );
     }

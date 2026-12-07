@@ -35,8 +35,8 @@
 - `JoinByCodePage` — 초대 코드 입력 → 미리보기 조회 → **즉시 가입**(승인 생략). 성공 시 `pop(true)`로 호출자가 목록 갱신. 무효 코드/이미 소속은 인라인 에러.
 - `ClubInviteCodePage` — OWNER/STAFF 전용 초대 코드 관리(표시·복사·공유 via share_plus·재발급). `ClubMembersPage` 우상단 person_add 아이콘으로 진입. 재발급 시 이전 코드 무효화 확인 다이얼로그.
 - `ClubLeaderboardPage` — 클럽 멤버 평균점 desc 랭킹.
-- `ClubJoinRequestsPage` — OWNER/STAFF: 가입 신청 승인/거절. 결과 시 헤더/네비 뱃지 카운트 감소.
-- `AdminCreationRequestsPage` — 플랫폼 관리자: 클럽 생성 신청 심사 (RadioGroup 반려 사유). 탭별로 조회 실패 시 "목록을 불러오지 못했어요 · 다시 시도" + 탭 숫자 `–` (#168, "내역이 없습니다"는 정상 0건일 때만).
+- `ClubJoinRequestsPage` — OWNER/STAFF: 가입 신청 승인/거절. 결과 시 헤더/네비 뱃지 카운트 감소. 승인 실패 시 서버 문구를 SnackBar로 표시하고, 409(이미 다른 클럽 소속)면 "거절하기" 버튼으로 바로 거절 (#172).
+- `AdminCreationRequestsPage` — 플랫폼 관리자: 클럽 생성 신청 심사 (RadioGroup 반려 사유). 탭별로 조회 실패 시 "목록을 불러오지 못했어요 · 다시 시도" + 탭 숫자 `–` (#168, "내역이 없습니다"는 정상 0건일 때만). 승인 실패 시 서버 문구를 SnackBar로 표시하고, 409면 "반려하기" 버튼 → 기존 반려 사유 시트를 거쳐 반려 (#172).
 - `MemberStatsPage` — 클럽 멤버 상세 통계 (같은 클럽 멤버끼리 서로 조회 허용).
 - `ClubMembersPage` — OWNER/STAFF 전용 멤버 관리 페이지. PopupMenu 액션은 내 역할과 대상 역할 조합으로 결정됨(상세 아래). 우상단 메뉴에서 본인 탈퇴(OWNER는 이양 필요 시 409 안내).
 
@@ -58,10 +58,11 @@
 ## 서비스
 - `GroupsApiService` — 멤버 조회·운영진 임명·운영진 해제·클럽장 이양·추방·탈퇴·내 pending 가입 신청 카운트 + **초대 코드**(`getInviteCode`/`rotateInviteCode`/`previewByInviteCode`/`joinByInviteCode`)
 - `GroupRole` (abstract class in `groups_api_service.dart`) — 역할 상수 및 헬퍼
-- `GroupCreationRequestsService` — 클럽 생성 신청 CRUD + 관리자 승인/반려. `listMyRequests`·`listForAdmin`은 실패 시 `[]`가 아니라 `CreationRequestsLoadException`을 던진다 (#168).
+- `GroupCreationRequestsService` — 클럽 생성 신청 CRUD + 관리자 승인/반려. `listMyRequests`·`listForAdmin`은 실패 시 `[]`가 아니라 `CreationRequestsLoadException`을 던진다 (#168). `approve()`는 `ApprovalResult`(ok·statusCode·서버 message)를 돌려준다 (#172).
 - `MyGroupsPage` 심사 중 신청 표시 (#168): 클럽이 없으면 대기 전용 화면, **클럽이 있어도** 클럽 화면 상단에 "클럽 생성 신청 심사 중" 카드(취소 가능). 신청 조회만 실패하면 "신청 내역을 불러오지 못했어요 · 다시 시도" 안내.
 - `LeaderboardApiService` — 클럽 랭킹
-- `ClubJoinRequestsService` — 클럽 가입 신청 CRUD + 승인/거절
+- `ClubJoinRequestsService` — 클럽 가입 신청 CRUD + 승인/거절. `approve()`는 `ApprovalResult`를 돌려준다(#172). 생성자 `{Dio? dio}`는 테스트 주입용.
+- `ApprovalResult` / `extractServerMessage()` (#172) — 승인 결과 객체와 서버 오류 문구 추출 규칙(String·배열 message 지원, 없으면 null → 화면 기본 문구).
 
 ## 코어 싱글톤 연동
 - `PendingJoinRequestsService`(`core/services/`) — 운영진 이상인 클럽들의 pending 가입 신청 합계.

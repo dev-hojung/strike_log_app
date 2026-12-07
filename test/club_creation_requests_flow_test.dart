@@ -36,6 +36,9 @@ class FakeBackend implements HttpClientAdapter {
 
   /// 경로별 강제 실패 (상태코드, null이면 네트워크 오류)
   final failures = <String, int?>{};
+
+  /// 강제 실패 시 돌려줄 본문 (#172). 없으면 `{statusCode, message:'forced <code>'}`.
+  final failureBodies = <String, Object>{};
   final calls = <String>[];
 
   Map<String, dynamic> addRequest(String requester, String name,
@@ -88,7 +91,10 @@ class FakeBackend implements HttpClientAdapter {
         throw DioException.connectionError(
             requestOptions: o, reason: 'offline (test)');
       }
-      return _json(code, {'statusCode': code, 'message': 'forced $code'});
+      return _json(
+          code,
+          failureBodies[key] ??
+              {'statusCode': code, 'message': 'forced $code'});
     }
 
     if (o.method == 'GET' && path == '/groups/me') {
@@ -389,6 +395,133 @@ void main() {
       expect(find.text('대기 (–)'), findsOneWidget);
       expect(find.text('(오류 코드: 403)'), findsOneWidget);
       expect(find.text('남의신청'), findsNothing);
+    });
+  });
+
+  group('관리자 승인 실패 사유 표시 (#172)', () {
+    const f2 = '신청자가 이미 다른 클럽에 가입되어 있어 승인할 수 없습니다. 신청을 반려해주세요.';
+    const approveKey = 'POST /groups/creation-requests/1/approve';
+
+    Future<void> openAndApprove(WidgetTester tester) async {
+      await tester.tap(find.text('승인').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('진행'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> setUpPending(WidgetTester tester) async {
+      backend.addRequest(applicantId, '강남볼링클럽');
+      await useUser(adminId);
+      await pumpPage(tester, const AdminCreationRequestsPage());
+    }
+
+    void force409() {
+      backend.failures[approveKey] = 409;
+      backend.failureBodies[approveKey] = {
+        'statusCode': 409,
+        'message': f2,
+        'error': 'Conflict',
+      };
+    }
+
+    testWidgets('AC8: 409 → F2 원문 + "반려하기", 카드는 대기 탭에 남음', (tester) async {
+      await setUpPending(tester);
+      force409();
+      await openAndApprove(tester);
+
+      expect(find.text(f2), findsOneWidget);
+      expect(find.widgetWithText(SnackBarAction, '반려하기'), findsOneWidget);
+      expect(find.text('승인 실패'), findsNothing);
+      expect(find.text('대기 (1)'), findsOneWidget);
+      expect(find.text('강남볼링클럽'), findsOneWidget);
+      expect(backend.requests.single['status'], 'pending');
+    });
+
+    testWidgets('AC9: "반려하기" → 사유 시트 → 반려 탭으로, reject_reason 저장',
+        (tester) async {
+      await setUpPending(tester);
+      force409();
+      await openAndApprove(tester);
+
+      await tester.tap(find.widgetWithText(SnackBarAction, '반려하기'));
+      await tester.pumpAndSettle();
+      expect(find.text('반려 사유 선택'), findsOneWidget);
+      await tester.tap(find.byType(RadioListTile<String>).at(1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ElevatedButton, '반려하기'));
+      await tester.pumpAndSettle();
+
+      expect(backend.requests.single['status'], 'rejected');
+      expect(backend.requests.single['reject_reason'], 'duplicate');
+      expect(find.text('대기 (0)'), findsOneWidget);
+      expect(find.text('반려 (1)'), findsOneWidget);
+    });
+
+    testWidgets('AC10: "반려하기" → 시트를 그냥 닫으면 reject 0건, pending 유지',
+        (tester) async {
+      await setUpPending(tester);
+      force409();
+      await openAndApprove(tester);
+
+      await tester.tap(find.widgetWithText(SnackBarAction, '반려하기'));
+      await tester.pumpAndSettle();
+      expect(find.text('반려 사유 선택'), findsOneWidget);
+      // 시트 바깥(모달 배리어)을 눌러 닫는다
+      await tester.tapAt(const Offset(180, 20));
+      await tester.pumpAndSettle();
+
+      expect(find.text('반려 사유 선택'), findsNothing);
+      expect(backend.calls.where((c) => c.endsWith('/reject')), isEmpty);
+      expect(backend.requests.single['status'], 'pending');
+      expect(find.text('대기 (1)'), findsOneWidget);
+    });
+
+    testWidgets('AC11: 500 + 서버 문구 → 문구만, 버튼 없음', (tester) async {
+      await setUpPending(tester);
+      backend.failures[approveKey] = 500;
+      backend.failureBodies[approveKey] = {
+        'statusCode': 500,
+        'message': '서버 오류'
+      };
+      await openAndApprove(tester);
+
+      expect(find.text('서버 오류'), findsOneWidget);
+      expect(find.byType(SnackBarAction), findsNothing);
+      expect(find.text('대기 (1)'), findsOneWidget);
+    });
+
+    testWidgets('AC12: 네트워크 오류 → "승인 실패", 버튼 없음', (tester) async {
+      await setUpPending(tester);
+      backend.failures[approveKey] = null;
+      await openAndApprove(tester);
+
+      expect(find.text('승인 실패'), findsOneWidget);
+      expect(find.byType(SnackBarAction), findsNothing);
+    });
+
+    testWidgets('AC19: 300자 넘는 문구도 360dp에서 오버플로 없이 최대 4줄', (tester) async {
+      await setUpPending(tester);
+      final long = '아주 긴 서버 문구입니다. ' * 30; // 400자 이상
+      backend.failures[approveKey] = 409;
+      backend.failureBodies[approveKey] = {'statusCode': 409, 'message': long};
+      await openAndApprove(tester);
+
+      expect(tester.takeException(), isNull);
+      final t = tester.widget<Text>(find.text(long.trim()));
+      expect(t.maxLines, 4);
+      expect(t.overflow, TextOverflow.ellipsis);
+      expect(find.widgetWithText(SnackBarAction, '반려하기'), findsOneWidget);
+    });
+
+    testWidgets('AC20: 409가 연달아 두 번 나도 SnackBar는 하나', (tester) async {
+      await setUpPending(tester);
+      force409();
+      await openAndApprove(tester);
+      await openAndApprove(tester);
+
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.text(f2), findsOneWidget);
+      expect(backend.calls.where((c) => c.endsWith('/approve')), hasLength(2));
     });
   });
 

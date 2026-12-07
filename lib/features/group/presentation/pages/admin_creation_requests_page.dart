@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/app_logger.dart';
 import '../../data/services/group_creation_requests_service.dart';
+import '../widgets/approval_failure_snack_bar.dart';
 
 /// 플랫폼 관리자 전용: 클럽 생성 신청 관리 페이지.
 class AdminCreationRequestsPage extends StatefulWidget {
@@ -93,12 +94,28 @@ class _AdminCreationRequestsPageState extends State<AdminCreationRequestsPage>
     if (id == 0) return;
     final confirmed = await _confirm('신청 승인', '"${req['name']}" 클럽을 생성합니다.');
     if (confirmed != true) return;
-    final ok = await _service.approve(requestId: id);
+    final result = await _service.approve(requestId: id);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ok ? '승인 완료' : '승인 실패')),
+    final messenger = ScaffoldMessenger.of(context);
+    // 같은 신청을 여러 번 눌러도 SnackBar가 쌓이지 않게 (#172)
+    messenger.hideCurrentSnackBar();
+    if (result.ok) {
+      messenger.showSnackBar(const SnackBar(content: Text('승인 완료')));
+      _fetchAll();
+      return;
+    }
+    // 실패: 서버 사유를 보여 주고, 카드는 대기 탭에 남긴다 (신청은 PENDING 유지).
+    // 409(신청자가 이미 다른 클럽 소속)면 반려로 바로 이어지게 한다. 반려는 사유 시트를 반드시 거친다.
+    messenger.showSnackBar(
+      approvalFailureSnackBar(
+        message: result.message ?? '승인 실패',
+        actionLabel: result.isMembershipConflict ? '반려하기' : null,
+        onAction: () {
+          if (!mounted) return;
+          _reject(req);
+        },
+      ),
     );
-    if (ok) _fetchAll();
   }
 
   Future<void> _reject(Map<String, dynamic> req) async {

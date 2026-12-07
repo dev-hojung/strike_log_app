@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 
 import '../../../../core/services/api_client.dart';
+import '../models/approval_result.dart';
+import 'server_message.dart';
 
 /// 동일 유저가 이미 심사 중인 신청을 갖고 있을 때(409 Conflict).
 class CreationRequestConflictException implements Exception {
@@ -90,12 +92,8 @@ class GroupCreationRequestsService {
     }
   }
 
-  String? _extractMessage(dynamic data) {
-    if (data is Map && data['message'] is String) {
-      return data['message'] as String;
-    }
-    return null;
-  }
+  /// 문자열·배열 message 모두 처리하는 공용 규칙 (#172).
+  String? _extractMessage(dynamic data) => extractServerMessage(data);
 
   /// 내 신청 목록 (모든 상태, 최신순).
   /// 실패하면 빈 목록 대신 [CreationRequestsLoadException]을 던진다 (#168).
@@ -140,14 +138,19 @@ class GroupCreationRequestsService {
     );
   }
 
-  Future<bool> approve({required int requestId}) async {
+  /// [ADMIN] 신청 승인.
+  /// 실패하면 서버 상태 코드와 문구를 담아 돌려준다 (#172).
+  /// 신청자가 이미 다른 클럽 소속이면 409 — [ApprovalResult.isMembershipConflict].
+  Future<ApprovalResult> approve({required int requestId}) async {
     try {
       await _dio.post(
         '/groups/creation-requests/$requestId/approve',
       );
-      return true;
+      return const ApprovalResult.success();
+    } on DioException catch (e) {
+      return ApprovalResult.fromDioException(e);
     } catch (_) {
-      return false;
+      return const ApprovalResult.unknownFailure();
     }
   }
 
