@@ -20,6 +20,7 @@ void main() {
     bool dark = true,
     StoreUrlLauncher? launcher,
     bool isIOS = false,
+    String appStoreUrl = StoreUrls.appStore,
   }) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.lightTheme,
@@ -36,6 +37,7 @@ void main() {
         languageCode: lang,
         launcher: launcher ?? (_) async => true,
         isIOS: isIOS,
+        appStoreUrl: appStoreUrl,
       ),
     ));
     await tester.pumpAndSettle();
@@ -101,7 +103,7 @@ void main() {
 
   testWidgets('iOS: App Store URL이 비어 있으면 열기 시도 없이 스낵바', (tester) async {
     final opened = <Uri>[];
-    await pumpPage(tester, isIOS: true, launcher: (u) async {
+    await pumpPage(tester, isIOS: true, appStoreUrl: '', launcher: (u) async {
       opened.add(u);
       return true;
     });
@@ -110,6 +112,44 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(opened, isEmpty);
     expect(find.byKey(const Key('forceUpdateStoreError')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  // #203 AC-2: 실제 App Store 링크(iTunes Lookup trackId 6782319771)
+  test('App Store URL은 trackId 기반 https 링크', () {
+    expect(StoreUrls.appStore, 'https://apps.apple.com/app/id6782319771');
+    final uri = Uri.parse(StoreUrls.appStore);
+    expect(uri.scheme, 'https');
+    expect(uri.host, 'apps.apple.com');
+  });
+
+  // #203 AC-3
+  testWidgets('iOS: App Store URL 하나만 1회 열고, 성공하면 스낵바 없음',
+      (tester) async {
+    final opened = <Uri>[];
+    await pumpPage(tester, isIOS: true, launcher: (u) async {
+      opened.add(u);
+      return true;
+    });
+    await tester.tap(find.byKey(const Key('forceUpdateButton')));
+    await tester.pumpAndSettle();
+    expect(opened, [Uri.parse('https://apps.apple.com/app/id6782319771')]);
+    expect(find.byKey(const Key('forceUpdateStoreError')), findsNothing);
+  });
+
+  // #203 AC-4
+  testWidgets('iOS: App Store 열기 실패 → 스낵바, S1 유지', (tester) async {
+    final opened = <Uri>[];
+    await pumpPage(tester, lang: 'ko', isIOS: true, launcher: (u) async {
+      opened.add(u);
+      return false;
+    });
+    await tester.tap(find.byKey(const Key('forceUpdateButton')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(opened, [Uri.parse(StoreUrls.appStore)]);
+    expect(find.textContaining('스토어를 열 수 없어요'), findsOneWidget);
+    expect(find.text('업데이트가 필요해요'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
   });
 

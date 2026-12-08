@@ -12,7 +12,10 @@ abstract class StoreUrls {
   static final Uri playWeb = Uri.parse(
       'https://play.google.com/store/apps/details?id=$androidPackage');
 
-  /// iOS App Store URL. iOS 미출시라 비어 있다 (대표 확인 필요).
-  /// 비어 있는 동안 서버 `APP_MIN_BUILD_IOS`는 0으로 유지해야 한다.
-  static const String appStore = '';
+  /// iOS App Store URL (#203). iOS 출시됨 — 번들 ID `com.strikelog.bowling`,
+  /// trackId 6782319771 (2026-12-08 iTunes Lookup API
+  /// `https://itunes.apple.com/lookup?bundleId=com.strikelog.bowling&country=kr` 확인).
+  /// 국가·앱 이름 슬러그 없이 ID만 써서 기기 지역 스토어로 열린다.
+  /// 이 값이 비면 iOS 업데이트 버튼이 아무 데도 못 가므로 서버 `APP_MIN_BUILD_IOS`는 0으로 유지해야 한다.
+  static const String appStore = 'https://apps.apple.com/app/id6782319771';
 }

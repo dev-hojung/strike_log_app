@@ -86,7 +86,7 @@ fra      # zsh 함수: 에뮬레이터 자동 부팅 + 빈 포트 탐색
 - 내 빌드 번호(`pubspec.yaml`의 `+N` = Android versionCode) **< minBuild** 일 때만 `ForceUpdatePage`(닫기·뒤로 가기·광고 없음)를 띄운다. 이때 광고·ATT·FCM·세션 갱신·출석 체크를 시작하지 않는다.
 - 오류·시간 초과·이상한 값 → 그냥 통과(fail-open). 값은 기기에 저장하지 않는다.
 - 복귀 시: 일반 화면은 마지막 확인 후 1시간이 지났을 때만, 강제 화면은 매번 다시 확인한다.
-- 업데이트 버튼: `market://details?id=com.strikelog.app` → 실패 시 웹 Play URL → 실패 시 스낵바. iOS App Store URL(`StoreUrls.appStore`)은 비어 있음(iOS 미출시).
+- 업데이트 버튼: Android는 `market://details?id=com.strikelog.app` → 실패 시 웹 Play URL → 실패 시 스낵바. iOS는 `StoreUrls.appStore`(`https://apps.apple.com/app/id6782319771`)를 열고, 실패하면 스낵바. 이 값이 비어 있으면 서버 `APP_MIN_BUILD_IOS`는 0으로 유지한다.
 - 문구는 기기 언어(ko면 한국어, 그 밖은 영어). `lib/features/force_update/force_update_strings.dart`
 - 최소 버전 올리기·되돌리기 절차는 `strike_log_api/README.md` "최소 지원 앱 버전" 참고.
 - ⚠️ 이 장치가 없는 기존 빌드(≤ 40)는 서버 값으로 막을 수 없다.
@@ -97,7 +97,7 @@ fra      # zsh 함수: 에뮬레이터 자동 부팅 + 빈 포트 탐색
 - 도메인: **strikelog.xyz** (Cloudflare Registrar, API: `api.strikelog.xyz`)
 - 푸시: Firebase Spark
 - 에러: Sentry
-- 플랫폼: **Android 우선** (Apple 비용 부담으로 iOS 보류)
+- 플랫폼: **Android(Google Play `com.strikelog.app`) · iOS(App Store `com.strikelog.bowling`, id6782319771) 출시** — iOS는 2026-12-08 iTunes Lookup API(`https://itunes.apple.com/lookup?bundleId=com.strikelog.bowling&country=kr`)로 확인 (최초 출시 2026-06-25, 현재 1.0.5)
 
 자세한 출시 절차는 메모리 `project_launch_plan.md` 참조.
 

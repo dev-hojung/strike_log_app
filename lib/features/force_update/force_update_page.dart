@@ -23,7 +23,8 @@ Future<bool> _openExternal(Uri uri) async {
 
 /// 강제 업데이트 화면 S1 (#174, 디자인 02_design.md 3-1).
 ///
-/// 닫기·뒤로 가기·광고가 없다. 업데이트 버튼은 Play 스토어(market:// → 웹 폴백)를 연다.
+/// 닫기·뒤로 가기·광고가 없다. 업데이트 버튼은 Android에서 Play 스토어(market:// → 웹 폴백),
+/// iOS에서 App Store(`StoreUrls.appStore`)를 연다.
 class ForceUpdatePage extends StatefulWidget {
   const ForceUpdatePage({
     super.key,
@@ -33,6 +34,7 @@ class ForceUpdatePage extends StatefulWidget {
     this.launcher,
     this.languageCode,
     this.isIOS,
+    this.appStoreUrl = StoreUrls.appStore,
   });
 
   final String? version;
@@ -47,6 +49,10 @@ class ForceUpdatePage extends StatefulWidget {
 
   /// 테스트용 주입. null이면 실제 플랫폼.
   final bool? isIOS;
+
+  /// iOS에서 열 App Store URL. 기본값은 [StoreUrls.appStore]. 비면 열기 시도 없이 스낵바.
+  /// 테스트에서 빈 값·URL 있음 분기를 모두 확인하려고 주입한다 (#203).
+  final String appStoreUrl;
 
   /// 현재 떠 있는지 (복귀 시 중복 push 방지).
   static bool isActive = false;
@@ -91,7 +97,7 @@ class _ForceUpdatePageState extends State<ForceUpdatePage> {
     final launch = widget.launcher ?? _openExternal;
     final candidates = _isIOS
         ? [
-            if (StoreUrls.appStore.isNotEmpty) Uri.parse(StoreUrls.appStore),
+            if (widget.appStoreUrl.isNotEmpty) Uri.parse(widget.appStoreUrl),
           ]
         : [StoreUrls.playMarket, StoreUrls.playWeb];
     var opened = false;
