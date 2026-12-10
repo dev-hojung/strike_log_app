@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/api_client.dart';
+import '../otp_send_error.dart';
 
 /// 이메일 OTP 기반 비밀번호 재설정 페이지.
 ///
@@ -78,15 +79,17 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     }
     setState(() => _loading = true);
     try {
-      await ApiClient().dio.post('/email/send-otp', data: {
+      final response = await ApiClient().dio.post('/email/send-otp', data: {
         'email': email,
         'purpose': 'reset',
       });
+      if (!mounted) return;
       setState(() => _codeSent = true);
       _startTimer();
-      _toast('이메일로 인증번호가 발송되었습니다.');
+      _toast(otpSentMessage(response.data));
     } catch (e) {
-      _toast(_dioMessage(e, '인증번호 발송 실패'));
+      // #247: 503 OTP_DELIVERY_FAILED·429는 서버 문구, 시간 초과는 OTP 전용 안내.
+      _toast(otpSendErrorMessage(e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }

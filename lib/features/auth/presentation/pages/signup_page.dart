@@ -7,6 +7,7 @@ import '../../../../core/services/analytics/analytics_service.dart';
 import '../../../../core/services/api_client.dart';
 import '../../../legal/presentation/pages/privacy_policy_page.dart';
 import '../../../legal/presentation/pages/terms_of_service_page.dart';
+import '../otp_send_error.dart';
 import '../signup_error.dart';
 import 'forgot_password_page.dart';
 
@@ -124,7 +125,7 @@ class _SignupPageState extends State<SignupPage> {
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('이메일로 인증번호가 발송되었습니다.')),
+            SnackBar(content: Text(otpSentMessage(response.data))),
           );
         }
       } else {
@@ -136,7 +137,8 @@ class _SignupPageState extends State<SignupPage> {
         _isLoading = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('발송 실패: ${signupErrorMessage(e)}')),
+        // #247: 서버 503 문구를 접두어 없이 한 번만, 시간 초과는 OTP 전용 안내.
+        SnackBar(content: Text(otpSendErrorMessage(e))),
       );
     }
   }
