@@ -4,14 +4,38 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/services/analytics/analytics_service.dart';
+import '../../../../core/services/ads_service.dart';
 import '../../../../core/services/analytics/funnel_tracker.dart';
 import '../../../../core/services/socket_service.dart';
+import '../../../../core/services/user_profile_cache.dart';
 import '../../../badges/presentation/widgets/new_badges_dialog.dart';
 import '../../../home/presentation/pages/home_dashboard_page.dart';
 import '../../data/bowling_scorer.dart';
 import '../../data/services/game_draft_repository.dart';
 import '../../data/services/game_save_service.dart';
 import 'bet_result_page.dart';
+
+/// 저장 성공 후 순서 (#320).
+///
+/// 1) 내기 게임 방장이면 [emitFinish] (finishGame) — 광고보다 반드시 먼저 보내
+///    참여자 전원의 BetResultPage 전환이 방장 광고에 묶이지 않게 한다.
+/// 2) [showSnack] (저장 완료 안내)
+/// 3) 내기 게임이면 [showAd] 1회 (placement 'game_save'). 정책 게이트
+///    (첫 세션·180초 쿨다운·관리자)는 AdsService/AdPolicy가 판단한다.
+/// 클럽 게임(비내기)은 광고 없음.
+@visibleForTesting
+Future<void> runSaveSuccessSequence({
+  required bool isBetGame,
+  required bool isHost,
+  required bool hasRoomId,
+  required void Function() emitFinish,
+  required void Function() showSnack,
+  required Future<void> Function() showAd,
+}) async {
+  if (isBetGame && isHost && hasRoomId) emitFinish();
+  showSnack();
+  if (isBetGame) await showAd();
+}
 
 /// 클럽 게임 종료 후 참가자 전원의 통합 결과를 보여주는 페이지입니다.
 ///
@@ -283,15 +307,27 @@ class _ClubGameSummaryPageState extends State<ClubGameSummaryPage> {
           );
           await NewBadgesDialog.showIfAny(context, result.newlyEarnedBadges);
           if (!mounted) return;
-          // 내기 게임 방장: 저장 완료 후 finishGame 이벤트 emit → 전원 BetResultPage로 이동
-          if (widget.isBetGame && widget.isHost && widget.roomId != null) {
-            _socketService.finishGame(widget.roomId!);
-          }
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('경기가 성공적으로 저장되었습니다.')),
+          final messenger = ScaffoldMessenger.of(context);
+          // 내기 게임 방장: 저장 완료 후 finishGame emit(광고보다 먼저) → 전원 BetResultPage로 이동.
+          // 내기 게임: 저장 성공 후 전면 광고(game_save) 1회 시도, 이후 gameEnded 대기.
+          // onClose는 화면 전환을 하지 않는다 — 전환은 _onGameEnded가 담당(이중 이동 방지).
+          await runSaveSuccessSequence(
+            isBetGame: widget.isBetGame,
+            isHost: widget.isHost,
+            hasRoomId: widget.roomId != null,
+            emitFinish: () => _socketService.finishGame(widget.roomId!),
+            showSnack: () => messenger.showSnackBar(
+              const SnackBar(content: Text('경기가 성공적으로 저장되었습니다.')),
+            ),
+            showAd: () => AdsService.instance.maybeShowInterstitial(
+              isPlatformAdmin:
+                  UserProfileCache.cached?['is_platform_admin'] == true,
+              placement: 'game_save',
+              onClose: () {},
+            ),
           );
-          // 내기 게임: 광고는 방 생성/참여 시점에 노출됨. 여기선 gameEnded 대기.
-          // 클럽 게임(비내기): 홈으로 복귀.
+          if (!mounted) return;
+          // 클럽 게임(비내기): 광고 없이 홈으로 복귀.
           if (!widget.isBetGame) {
             Navigator.of(context).popUntil((route) => route.isFirst);
           }

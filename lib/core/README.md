@@ -27,9 +27,11 @@ features 간 공유되는 인프라(HTTP/소켓/인증/캐시/로깅/에러/위�
 ### 광고 노출 지점 (업무 #18)
 | 지점 | placement | 조건 |
 |---|---|---|
-| 게임 저장 성공 후(`GameSummaryPage`) | `game_save` | AdPolicy 통과 시. 저장 실패 시 호출 안 함 |
-| 내기 게임 생성/참여(`GameRoomPage`) | `bet_start` | AdPolicy 통과 시 (대표 검토 필요: 작업 완료 시점이 아님) |
+| 게임 저장 성공 후(`GameSummaryPage` 개인 게임, `ClubGameSummaryPage` 내기 게임) | `game_save` | AdPolicy 통과 시. 저장 실패·체험판 만료 시 호출 안 함. 내기 방장은 `finishGame` 전송 뒤 호출(#320) |
 | 하단 배너(홈·기록 탭) | `main_tab` | release 배너 ID가 비어 있으면 미표시. 점수 입력 화면에는 없음 |
+
+- 내기방 생성/참여(`GameRoomPage`, 대기실): 전면 광고 없음 (#320에서 `bet_start` 제거, 저장 완료 시점으로 이동)
+- 클럽 게임(내기 아님) 저장: 전면 광고 없음
 
 ## services/analytics/ — 퍼널 계측 (업무 #42)
 Firebase Analytics(무료). 서버 집계 없음.

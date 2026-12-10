@@ -206,12 +206,12 @@ void main() {
       );
     });
 
-    test('409 + message 없음 → 기본 문구', () async {
+    test('409 + message 없음 → 기본 문구 (#206: 즉시 생성 기준)', () async {
       final service = _serviceWith((_) => _json(409, {'statusCode': 409}));
       await expectLater(
         service.createRequest(name: 'X'),
         throwsA(isA<CreationRequestConflictException>()
-            .having((e) => e.message, 'message', '이미 심사 중인 신청이 있습니다.')),
+            .having((e) => e.message, 'message', '지금은 클럽을 만들 수 없어요.')),
       );
     });
 
