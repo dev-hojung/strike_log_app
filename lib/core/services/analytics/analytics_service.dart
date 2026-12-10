@@ -36,6 +36,16 @@ abstract class AnalyticsEvents {
 
   /// 강제 업데이트 화면의 업데이트 버튼 탭 (#174).
   static const forceUpdateStoreTap = 'force_update_store_tap';
+
+  // ── 광고 지점별 운영 계측 (#321) ─────────────────────────────
+  // AdMob 연동 시 GA4가 자동 수집하는 `ad_impression`과 섞이지 않도록
+  // `ad_slot_` 접두어를 쓴다. 변환은 `AdAnalyticsBridge`가 한다.
+  static const adSlotRequest = 'ad_slot_request';
+  static const adSlotLoaded = 'ad_slot_loaded';
+  static const adSlotLoadFailed = 'ad_slot_load_failed';
+  static const adSlotImpression = 'ad_slot_impression';
+  static const adSlotSkipped = 'ad_slot_skipped';
+  static const adSlotShowFailed = 'ad_slot_show_failed';
 }
 
 /// 이벤트 파라미터 이름.
@@ -50,6 +60,9 @@ abstract class AnalyticsParams {
   static const reason = 'reason';
   static const currentBuild = 'current_build';
   static const minBuild = 'min_build';
+  static const format = 'format';
+  static const placement = 'placement';
+  static const errorCode = 'error_code';
 }
 
 /// 사용자 속성 이름.
@@ -116,7 +129,8 @@ class FirebaseAnalyticsBackend implements AnalyticsBackend {
 /// - 이벤트·파라미터·사용자 속성은 **허용 목록에 있는 것만** 보낸다.
 /// - 문자열 값은 짧은 코드값(`[a-z0-9_<+-]`, 20자 이하)만 허용 → 이메일·닉네임·
 ///   클럽명 같은 자유 텍스트는 구조적으로 들어갈 수 없다.
-/// - 숫자 값은 `days_since_first`(0~7)만 허용 → 점수·ID는 보낼 수 없다.
+/// - 숫자 값은 [numericRanges]에 있는 키만, 정해진 범위 안에서 허용
+///   (`days_since_first` 0~7, `error_code` 0~99) → 점수·ID는 보낼 수 없다.
 /// - `setUserId`는 호출하지 않는다 (이 클래스에 해당 API가 없다).
 ///
 /// 모든 호출은 실패해도 앱 흐름에 영향을 주지 않는다(silent).
@@ -158,10 +172,41 @@ class AnalyticsService {
       AnalyticsParams.minBuild,
     },
     AnalyticsEvents.forceUpdateStoreTap: {},
+    AnalyticsEvents.adSlotRequest: {
+      AnalyticsParams.format,
+      AnalyticsParams.placement,
+    },
+    AnalyticsEvents.adSlotLoaded: {
+      AnalyticsParams.format,
+      AnalyticsParams.placement,
+    },
+    AnalyticsEvents.adSlotLoadFailed: {
+      AnalyticsParams.format,
+      AnalyticsParams.placement,
+      AnalyticsParams.errorCode,
+    },
+    AnalyticsEvents.adSlotImpression: {
+      AnalyticsParams.format,
+      AnalyticsParams.placement,
+    },
+    AnalyticsEvents.adSlotSkipped: {
+      AnalyticsParams.format,
+      AnalyticsParams.placement,
+      AnalyticsParams.reason,
+    },
+    AnalyticsEvents.adSlotShowFailed: {
+      AnalyticsParams.format,
+      AnalyticsParams.placement,
+      AnalyticsParams.errorCode,
+    },
   };
 
   static const Set<String> allowedUserProps = {AnalyticsUserProps.hasClub};
-  static const Set<String> _numericParams = {AnalyticsParams.daysSinceFirst};
+  /// 숫자로 허용하는 파라미터와 허용 범위(양 끝 포함). 여기 없는 키는 숫자를 받지 않는다.
+  static const Map<String, (int, int)> numericRanges = {
+    AnalyticsParams.daysSinceFirst: (0, 7),
+    AnalyticsParams.errorCode: (0, 99), // AdMob 오류 코드
+  };
   static final RegExp _codeValue = RegExp(r'^[a-z0-9_<+\-]{1,20}$');
 
   /// 앱 시작 시 1회. Firebase.initializeApp() 이후에 호출.
@@ -184,8 +229,9 @@ class AnalyticsService {
     final out = <String, Object>{};
     params.forEach((k, v) {
       if (!allowed.contains(k)) return;
-      if (_numericParams.contains(k)) {
-        if (v is int && v >= 0 && v <= 7) out[k] = v;
+      final range = numericRanges[k];
+      if (range != null) {
+        if (v is int && v >= range.$1 && v <= range.$2) out[k] = v;
         return;
       }
       if (v is String && _codeValue.hasMatch(v)) out[k] = v;

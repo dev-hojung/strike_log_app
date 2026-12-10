@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:app_tracking_transparency/app_tracking_transparency.dart';
-import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kReleaseMode, visibleForTesting;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -237,9 +238,33 @@ class AdsService {
     );
   }
 
+  // 정책 게이트 이전의 건너뜀 사유 (#321). AdSkipReason enum은 Bounce Tower와
+  // 같은 규격이라 건드리지 않고 문자열 상수로 둔다.
+  static const skipExempt = 'exempt';
+  static const skipNotInitialized = 'not_initialized';
+  static const skipNoConsent = 'no_consent';
+
+  /// 조기 반환 사유. 광고 비활성(ADS_ENABLED 아님)·Android/iOS 외 플랫폼은
+  /// 개발·테스트 환경 소음이라 기록하지 않는다(null). 우선순위: 관리자 → 미초기화 → 동의 없음.
+  @visibleForTesting
+  static String? earlySkipReason({
+    required bool supported,
+    required bool isPlatformAdmin,
+    required bool initialized,
+    required bool canRequestAds,
+  }) {
+    if (!supported) return null;
+    if (isPlatformAdmin) return skipExempt;
+    if (!initialized) return skipNotInitialized;
+    if (!canRequestAds) return skipNoConsent;
+    return null;
+  }
+
   /// 정책 게이트를 통과하면 전면 광고를 표시하고, 닫힌 뒤 [onClose]를 호출한다.
   ///
   /// - [isPlatformAdmin] == true면 광고 없이 즉시 [onClose].
+  /// - 관리자·미초기화·동의 없음도 `ad_skipped`(`exempt`/`not_initialized`/
+  ///   `no_consent`)로 기록한다(#321). 광고 비활성·미지원 플랫폼은 기록 안 함.
   /// - 첫 세션 / 쿨다운(180초) / 미로드면 **대기·스피너 없이** 즉시 [onClose]
   ///   (`ad_skipped` 기록, 미로드면 다음을 위해 preload).
   /// - 모든 예외는 silent fail — 광고 없이 [onClose] 호출 보장.
@@ -248,15 +273,21 @@ class AdsService {
     required void Function() onClose,
     String placement = 'game_save',
   }) async {
-    if (!_envEnabled || isPlatformAdmin) {
-      onClose();
-      return;
-    }
-    if (!Platform.isAndroid && !Platform.isIOS) {
-      onClose();
-      return;
-    }
-    if (!_initialized || !canRequestAds) {
+    final supported = _envEnabled && (Platform.isAndroid || Platform.isIOS);
+    if (!supported || isPlatformAdmin || !_initialized || !canRequestAds) {
+      final skip = earlySkipReason(
+        supported: supported,
+        isPlatformAdmin: isPlatformAdmin,
+        initialized: _initialized,
+        canRequestAds: canRequestAds,
+      );
+      if (skip != null) {
+        log.log('ad_skipped', {
+          'format': 'interstitial',
+          'placement': placement,
+          'reason': skip,
+        });
+      }
       onClose();
       return;
     }

@@ -33,11 +33,25 @@ features 간 공유되는 인프라(HTTP/소켓/인증/캐시/로깅/에러/위�
 - 내기방 생성/참여(`GameRoomPage`, 대기실): 전면 광고 없음 (#320에서 `bet_start` 제거, 저장 완료 시점으로 이동)
 - 클럽 게임(내기 아님) 저장: 전면 광고 없음
 
+### 광고 이벤트 Analytics 전송 (업무 #321)
+`AdsService.log`(`AdEventLog`, 메모리 50건·진단 화면용)의 `sink`를 `main.dart`에서 `AdAnalyticsBridge.forward`에 연결한다.
+내부 이름은 그대로 두고(진단 화면이 읽음), 전송할 때만 `ad_slot_*`로 바꾼다 — GA4가 AdMob에서 자동 수집하는 `ad_impression`과 섞이지 않게.
+| 내부 이름 | 전송 이름 | 파라미터 |
+|---|---|---|
+| `ad_request` / `ad_loaded` / `ad_impression` | `ad_slot_request` / `ad_slot_loaded` / `ad_slot_impression` | `format`, `placement` |
+| `ad_load_failed` / `ad_show_failed` | `ad_slot_load_failed` / `ad_slot_show_failed` | `format`, `placement`, `error_code`(0~99) |
+| `ad_skipped` | `ad_slot_skipped` | `format`, `placement`, `reason` |
+- 허용값: `format`=`banner`/`interstitial`, `placement`=`main_tab`/`game_save`/`preload`, `reason`=`first_session`/`cooldown`/`not_loaded`/`exempt`(플랫폼 관리자)/`not_initialized`/`no_consent`. 목록 밖 문자열은 `other`, 범위 밖 숫자는 제거.
+- 보내지 않음: `error_domain`, `latency_ms`, 오류 메시지, 광고 단위 ID, 사용자·클럽·방 ID, 점수. `ADS_ENABLED`가 아니거나 Android/iOS가 아니면 건너뜀도 기록하지 않음.
+- **한계:** 전면 광고 요청·로드는 미리 불러오기라 `placement=preload`로만 보인다. 지점별 지표는 노출 시도(`impression`+`skipped`+`show_failed`) 단계부터 본다. 수익 기준은 AdMob 콘솔이고, 이 계측은 비율 분배용이다(수집 꺼진 빌드·오프라인 손실로 AdMob 수치와 정확히 같지 않음).
+- GA4 보고서에서 `placement`·`reason`·`format`으로 나누려면 이벤트 범위 맞춤 측정기준 등록이 필요하다(콘솔 작업, 대표).
+
 ## services/analytics/ — 퍼널 계측 (업무 #42)
 Firebase Analytics(무료). 서버 집계 없음.
 | 파일 | 역할 |
 |---|---|
 | `analytics_service.dart` | 싱글톤. **허용 목록** 이벤트·파라미터·화면·사용자 속성만 전송, 문자열 값은 코드값(`[a-z0-9_<+-]`, ≤20자)만 → 이메일·닉네임·점수·ID 차단. `setUserId` 없음. debug/profile은 수집 끔(`--dart-define=ANALYTICS_DEBUG=true`일 때만 켬) |
+| `ad_analytics_bridge.dart` | 광고 내부 로그 → `ad_slot_*` 변환·허용값 정규화 (#321). 동기 함수, 전송은 unawaited |
 | `funnel_tracker.dart` | `is_first`·`repeat_record_7d` 판정. 로컬 키 `funnel_*`. 첫 게임 후보만 기존 `/games/users/:id/statistics`로 서버 게임 수 확인(새 API 없음). 원칙: 누락 허용·중복 금지 |
 
 | 이벤트 | 발생 지점 | 파라미터 |
@@ -51,6 +65,7 @@ Firebase Analytics(무료). 서버 집계 없음.
 | `club_join_request` | `ClubJoinPage` 가입 **신청** 성공 (운영진 승인제). 확정 지표 아님 | `via=search` |
 | `club_create` | 생성 **확정**: `/groups/me`에 내가 클럽장(`leader_id`)인 클럽이 새로 보일 때 | — |
 | `club_join` | 가입 **확정**: `/groups/me`에 새 클럽이 보일 때 (승인제 승인·코드 즉시 가입 모두) | `via`=`search`/`code`/`other` |
+| `ad_slot_*` | 광고 요청·로드·노출·건너뜀·실패 (#321, 위 "광고 이벤트 Analytics 전송" 참고) | `format`, `placement`, `reason`, `error_code` |
 - 확정 판정은 `FunnelTracker.reconcileClubs` 한 곳: 홈 대시보드·클럽 탭의 `/groups/me` 응답을 로컬 `funnel_known_club_ids`(기기 밖으로 안 나감)와 비교. 첫 조회는 기준선만 저장(기존 클럽 미집계), 다른 계정 로그인 시 기준선 초기화, 동시 호출 직렬화. 코드 가입은 성공 직후 `/groups/me`를 1번 더 조회해 즉시 반영.
 - GA4 퍼널에는 **확정 이벤트(`club_create`/`club_join`)만** 쓴다. 신청 이벤트는 "신청→확정 전환율" 보조 지표로만 본다.
 - 사용자 속성 `has_club`(yes/no): 위 판정 때 함께 갱신.

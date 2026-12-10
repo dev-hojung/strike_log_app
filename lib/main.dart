@@ -10,6 +10,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/services/ads_service.dart';
+import 'core/services/analytics/ad_analytics_bridge.dart';
 import 'core/services/analytics/analytics_service.dart';
 import 'core/services/api_client.dart';
 import 'core/services/app_logger.dart';
@@ -122,6 +123,9 @@ void main() async {
     }
     // 퍼널 계측(업무 #42). Firebase 실패 시 내부에서 no-op으로 남는다.
     await AnalyticsService.instance.init();
+    // 광고 지점별 운영 계측(#321): 내부 광고 로그를 허용 코드값만 Analytics로 보낸다.
+    AdsService.instance.log.sink =
+        AdAnalyticsBridge(AnalyticsService.instance).forward;
 
     final versionResult = await versionFuture;
 
