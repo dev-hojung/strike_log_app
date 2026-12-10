@@ -9,8 +9,13 @@ import '../../../../core/data/korea_regions.dart';
 import '../../data/services/group_creation_requests_service.dart';
 
 /// 새로운 클럽(그룹)을 생성하는 페이지입니다.
+///
+/// #206: 관리자 승인제가 없어져, 버튼을 누르면 서버가 즉시 클럽을 만들고 요청자를 클럽장으로 등록한다.
 class CreateClubPage extends StatefulWidget {
-  const CreateClubPage({super.key});
+  const CreateClubPage({super.key, this.requestsService});
+
+  /// 테스트에서 가짜 응답을 주입할 때만 넘긴다. 기본은 앱 공용 ApiClient를 쓰는 서비스.
+  final GroupCreationRequestsService? requestsService;
 
   @override
   State<CreateClubPage> createState() => _CreateClubPageState();
@@ -70,14 +75,14 @@ class _CreateClubPageState extends State<CreateClubPage> {
         throw StateError('로그인이 필요합니다.');
       }
 
-      await GroupCreationRequestsService().createRequest(
+      await (widget.requestsService ?? GroupCreationRequestsService()).createRequest(
         name: _nameController.text.trim(),
         description: _descController.text.trim(),
         activityRegion: composeRegion(_selectedProvince, _selectedCity),
       );
 
-      // 퍼널: 클럽 생성은 관리자 승인제 → 여기서는 '신청'만 기록한다.
-      // 생성 확정(club_create)은 FunnelTracker.reconcileClubs가 /groups/me에서 판정.
+      // 퍼널: 생성 요청 성공. 확정 `club_create`는 FunnelTracker.reconcileClubs가
+      // /groups/me에서 판정한다 (#206: 서버가 즉시 생성하므로 다음 새로고침에 바로 잡힌다).
       AnalyticsService.instance.logEvent(AnalyticsEvents.clubCreateRequest);
 
       if (!mounted) return;
@@ -85,10 +90,8 @@ class _CreateClubPageState extends State<CreateClubPage> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('신청이 접수되었습니다'),
-          content: const Text(
-            '관리자 승인 후 클럽이 생성됩니다.\n승인 결과는 알림으로 받아보실 수 있어요.',
-          ),
+          title: const Text('클럽이 생성되었어요'),
+          content: const Text('초대 코드를 공유해 멤버를 모아보세요.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -107,15 +110,16 @@ class _CreateClubPageState extends State<CreateClubPage> {
     } on CreationRequestFailedException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('신청 실패: ${e.message}')),
+          SnackBar(content: Text('클럽 생성 실패: ${e.message}')),
         );
       }
     } catch (e, st) {
+      // 예외 원문은 화면에 노출하지 않고 로그로만 남긴다 (#206).
       // ignore: avoid_print
       print('[createClub] unexpected error: $e\n$st');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('클럽 생성 신청에 실패했습니다: $e')),
+          const SnackBar(content: Text('클럽을 만들지 못했어요. 잠시 후 다시 시도해주세요.')),
         );
       }
     } finally {
@@ -225,7 +229,7 @@ class _CreateClubPageState extends State<CreateClubPage> {
                           child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                         )
                       : const Text(
-                          '생성 신청하기',
+                          '클럽 만들기',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 16,
