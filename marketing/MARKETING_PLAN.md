@@ -489,7 +489,7 @@ Strike Log은 "혼자 점수 기록하는 앱"이 아니라 **동호회가 함�
 - [ ] 개인정보처리방침 최신화·접근 가능(스토어·앱·랜딩 일관).
 - [ ] Play **데이터 안전(Data Safety)** 섹션 = 실제 수집·전송과 일치.
 - [ ] 푸시·마케팅 알림 **수신 동의/옵트아웃** 제공.
-- [ ] iOS 추후 출시 시 **ATT(앱 추적 투명성) 고지** 준수(흐름 이미 구현).
+- [ ] iOS(App Store 출시, `com.strikelog.bowling`) **ATT(앱 추적 투명성) 고지** 준수 — 흐름 구현됨(`ads_service.dart`, `Info.plist` `NSUserTrackingUsageDescription`). App Store **개인정보 라벨(App Privacy)** = 실제 수집과 일치.
 - [ ] 회원가입·문의 시 수집 최소화, 계정 삭제 경로 제공(이미 구현).
 
 ### 10-4. 구독·결제 표시
