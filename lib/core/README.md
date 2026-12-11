@@ -20,7 +20,7 @@ features 간 공유되는 인프라(HTTP/소켓/인증/캐시/로깅/에러/위�
 | `unread_notifications_service.dart` | 미읽음 알림 카운트 전역 싱글톤 (홈 뱃지 동기화) |
 | `fcm_service.dart`             | FCM 초기화 + 토큰 동기화 + 포어/백그라운드 메시지 처리 + 인앱 라우팅 (타입별 분기) |
 | `share_capture.dart`           | RepaintBoundary 캡처 + share_plus 공유 |
-| `app_logger.dart`              | Sentry 통합 (`captureError`, `info`) |
+| `app_logger.dart`              | 로컬 로그 래퍼, debug 전용·외부 전송 없음 (`captureError`, `info`) |
 | `ads_service.dart`             | AdMob 싱글톤: UMP 동의 → ATT → SDK 초기화, 전면(`maybeShowInterstitial(placement)`), 배너 ID, 광고 이벤트 로그. debug/profile은 항상 Google 테스트 ID. `.env` `ADS_ENABLED=true`일 때만 동작 |
 | `ad_policy.dart`               | 광고 정책 게이트(Bounce Tower와 동일 규격): 첫 세션 전면 금지, 광고 닫힘 후 최소 180초, 미로드 시 대기 없이 skip, 세션=콜드 스타트 또는 백그라운드 30분+. 저장 키 `ad_session_count`/`ad_last_background_at`/`ad_last_fullscreen_closed_at` |
 

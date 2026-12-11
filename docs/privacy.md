@@ -1,7 +1,7 @@
 # 개인정보처리방침
 
 **시행일: (게시일로 대표 확정 — 게시 7일 전 앱 내 사전 안내 필요, 10항)**  
-<!-- 이전 시행일: 2026-05-22. #321 초안: Google Analytics for Firebase 항목 추가 -->
+<!-- 이전 시행일: 2026-05-22. #321 초안: Google Analytics for Firebase 항목 추가. #349(2026-12-11): 오류 진단 수탁사(Functional Software, Inc.) 항목 삭제 -->
 
 김호정(이하 "운영자")는 「개인정보 보호법」 등 관련 법령을 준수하여 이용자의 개인정보를 안전하게 처리하기 위해 본 개인정보처리방침을 마련합니다.
 
@@ -39,7 +39,6 @@
 - Google LLC (Firebase Cloud Messaging) — 푸시 알림 전송
 - Google LLC (AdMob) — 광고 게재 및 광고 식별자 처리
 - Google LLC (Google Analytics for Firebase) — 앱 이용 통계 분석
-- Functional Software, Inc. (Sentry) — 오류 진단 로그 수집
 - 각 수탁사는 위탁 업무 수행 목적 이외에 개인정보를 이용하지 않으며, 운영자는 수탁사가 정한 개인정보 보호 약관을 준수합니다.
 
 ## 6. 이용자 및 법정대리인의 권리

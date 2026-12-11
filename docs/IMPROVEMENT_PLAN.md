@@ -1,5 +1,7 @@
 # Strike Log — 개선 과제 및 신규 기능 로드맵
 
+> Sentry: 사용 안 함(2026-12-11 결정, #349). 본문의 Sentry 언급은 작성 당시 기록이다.
+
 작성 기준일: 2026-04-21
 대상 레포:
 - 앱: `/Users/khj/develop/strike_log_app` (Flutter)

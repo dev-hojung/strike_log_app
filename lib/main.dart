@@ -1,13 +1,11 @@
 import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/services/ads_service.dart';
 import 'core/services/analytics/ad_analytics_bridge.dart';
@@ -92,8 +90,8 @@ void main() async {
     }
   };
 
-  final sentryDsn = dotenv.env['SENTRY_DSN'];
-  Future<void> runAppWithSentry() async {
+  // 앱 시작 본 흐름. 외부 오류 수집 SDK는 쓰지 않는다 (#349, 2026-12-11 결정).
+  Future<void> startApp() async {
     // 1) 자동 로그인 판정. AuthTokenStorage는 init()에서 이미 메모리로 로드된 상태.
     //    저장된 JWT + user_id가 둘 다 있으면 MainContainer로 직접 진입.
     //    (서버 401이 떨어지면 ApiClient.onUnauthorized 콜백이 SessionManager.clearAll → LoginPage push)
@@ -136,19 +134,7 @@ void main() async {
     ));
   }
 
-  if (sentryDsn != null && sentryDsn.isNotEmpty) {
-    await SentryFlutter.init(
-      (options) {
-        options.dsn = sentryDsn;
-        // 개발 환경은 전송 비율 낮추고, 릴리즈에서 풀로 수집.
-        options.tracesSampleRate = kReleaseMode ? 1.0 : 0.2;
-        options.environment = kReleaseMode ? 'production' : 'development';
-      },
-      appRunner: runAppWithSentry,
-    );
-  } else {
-    await runAppWithSentry();
-  }
+  await startApp();
 }
 
 /// 플러터 볼링 앱의 진입점입니다.

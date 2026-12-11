@@ -27,7 +27,6 @@ NestJS 백엔드(`/Users/khj/develop/strike_log_api`)와 JWT + Socket.IO + FCM�
 | 차트 | fl_chart |
 | 로컬 저장 | shared_preferences |
 | 푸시 | firebase_messaging + flutter_local_notifications |
-| 에러 수집 | sentry_flutter |
 | 폰트 | Google Fonts (Lexend) |
 | 아이콘 | Material Symbols Icons |
 
@@ -96,7 +95,7 @@ fra      # zsh 함수: 에뮬레이터 자동 부팅 + 빈 포트 탐색
 - 호스팅: **Railway All-in-one** (백엔드 + MySQL)
 - 도메인: **strikelog.xyz** (Cloudflare Registrar, API: `api.strikelog.xyz`)
 - 푸시: Firebase Spark
-- 에러: Sentry
+- 에러: 앱 외부 오류 수집 없음(오류 수집 SDK 사용 안 함, 2026-12-11 결정 #349). 서버 5xx는 Discord 알림
 - 플랫폼: **Android(Google Play `com.strikelog.app`) · iOS(App Store `com.strikelog.bowling`, id6782319771) 출시** — iOS는 2026-12-08 iTunes Lookup API(`https://itunes.apple.com/lookup?bundleId=com.strikelog.bowling&country=kr`)로 확인 (최초 출시 2026-06-25, 현재 1.0.5)
 
 자세한 출시 절차는 메모리 `project_launch_plan.md` 참조.

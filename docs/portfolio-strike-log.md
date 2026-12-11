@@ -40,6 +40,6 @@
 ---
 
 ## (참고) 기술 스택
-- **App**: Flutter · Dio · socket_io_client · firebase_messaging/flutter_local_notifications · sentry_flutter · google_mobile_ads · fl_chart · flutter_localizations
+- **App**: Flutter · Dio · socket_io_client · firebase_messaging/flutter_local_notifications · google_mobile_ads · fl_chart · flutter_localizations
 - **Server**: NestJS · TypeORM · MySQL · Socket.IO · JWT · Resend(email OTP) · firebase-admin · Swagger (14개 도메인 모듈)
-- **Infra**: Docker/Fly.io · Cloudflare(DNS/SSL) · Sentry · GitHub Actions · Shorebird(OTA) · App Store/Google Play
+- **Infra**: Docker/Fly.io · Cloudflare(DNS/SSL) · GitHub Actions · Shorebird(OTA) · App Store/Google Play

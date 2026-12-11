@@ -1,5 +1,7 @@
 # Strike Log — 제품 기획 검토 (Product Planning Review)
 
+> Sentry: 사용 안 함(2026-12-11 결정, #349). 본문의 Sentry 언급은 작성 당시 기록이다.
+
 **작성 기준일:** 2026-07-22
 **대상 레포:**
 - 앱: `/Users/khj/develop/strike_log_app` (Flutter, Dart SDK ^3.6.0, v1.0.4+39)
