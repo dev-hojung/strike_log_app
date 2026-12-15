@@ -23,6 +23,7 @@ void main() {
     await pump(tester, PrivacyPolicyPage(launcher: (_) async => true));
     expect(find.textContaining('이용 통계(Google Analytics for Firebase)'),
         findsOneWidget);
+    expect(find.textContaining('광고 SDK 진단 정보'), findsOneWidget);
     expect(find.text('전체 방침 보기'), findsOneWidget);
     expect(find.textContaining('시행일'), findsNothing);
     expect(find.textContaining('2026-'), findsNothing);

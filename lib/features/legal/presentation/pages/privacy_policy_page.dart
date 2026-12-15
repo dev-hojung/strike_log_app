@@ -35,7 +35,7 @@ class _PrivacyPolicyPageState extends State<PrivacyPolicyPage> {
   static const _summary = [
     '계정: 이메일, 닉네임, 선택 프로필 이미지',
     '볼링 기록·클럽 활동',
-    '광고(Google AdMob), 이용 통계(Google Analytics for Firebase)',
+    '광고(Google AdMob, 광고 SDK 진단 정보 포함), 이용 통계(Google Analytics for Firebase)',
     '회원 탈퇴: 프로필 > 계정 설정 > 회원 탈퇴',
   ];
 
