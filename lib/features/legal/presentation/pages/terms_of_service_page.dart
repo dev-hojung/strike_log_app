@@ -1,16 +1,73 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/constants/legal_urls.dart';
+import 'privacy_policy_page.dart' show PrivacyUrlLauncher;
 
-/// 이용약관 정적 페이지.
+Future<bool> _openExternal(Uri uri) =>
+    launchUrl(uri, mode: LaunchMode.externalApplication);
+
+/// 이용약관 (#454).
 ///
-/// 운영자 정보 / 서비스명은 `{...}` 플레이스홀더로 표기되어 있으며,
-/// 정식 출시 전 실제 정보로 교체해야 한다.
-class TermsOfServicePage extends StatelessWidget {
-  const TermsOfServicePage({super.key});
+/// 약관 전문과 시행일은 기준 문서(`LegalUrls.termsOfService`, app-policies
+/// `strike-log/terms/`) 한 곳에만 있다. 이 화면은 개인정보처리방침 화면과 같은
+/// 구조로 짧은 요약과 "전체 약관 보기"(외부 브라우저)만 보여준다.
+/// 요약에는 날짜나 기준 문서에 없는 새 사실을 넣지 않는다.
+/// 브라우저를 열 수 없으면 URL과 복사 버튼을 보여준다.
+///
+/// 회원가입(`SignupPage`)과 계정 설정에서 `const TermsOfServicePage()`로 연다.
+class TermsOfServicePage extends StatefulWidget {
+  const TermsOfServicePage({super.key, this.launcher, this.languageCode});
 
-  static const String _effectiveDate = '2026-05-22';
+  /// 테스트용 주입. null이면 url_launcher로 외부 브라우저를 연다.
+  final PrivacyUrlLauncher? launcher;
+
+  /// 테스트용 주입. null이면 기기 언어를 쓴다.
+  final String? languageCode;
+
+  @override
+  State<TermsOfServicePage> createState() => _TermsOfServicePageState();
+}
+
+class _TermsOfServicePageState extends State<TermsOfServicePage> {
+  /// 기준 문서(strike-log/terms/) 4·5·6·7항의 요약. 문구를 바꿀 때 웹 약관과 대조한다.
+  static const summary = [
+    '이메일 인증으로 가입하고, 언제든 프로필 > 계정 설정 > 회원 탈퇴에서 탈퇴할 수 있습니다.',
+    '닉네임·프로필 이미지·클럽명·공지 등에 부적절한 콘텐츠를 올리면 안 됩니다.',
+    '부적절한 콘텐츠나 이용자는 프로필 > 계정 설정 > 관리자 문의 또는 이메일로 신고할 수 있습니다.',
+    '앱에는 Google AdMob 광고가 표시됩니다.',
+    '클럽 기능은 계정당 1회, 30일 무료 체험입니다.',
+  ];
+
+  bool _launchFailed = false;
+
+  Uri get _uri {
+    final lang = widget.languageCode ??
+        WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+    return LegalUrls.termsOfServiceFor(lang);
+  }
+
+  Future<void> _open() async {
+    var ok = false;
+    try {
+      ok = await (widget.launcher ?? _openExternal)(_uri);
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted) return;
+    setState(() => _launchFailed = !ok);
+  }
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: _uri.toString()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('주소를 복사했습니다.')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,143 +100,75 @@ class TermsOfServicePage extends StatelessWidget {
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        child: DefaultTextStyle(
-          style: TextStyle(
-            color: textPrimary,
-            fontSize: 14,
-            height: 1.6,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '시행일: $_effectiveDate',
-                style: TextStyle(fontSize: 12, color: textSecondary),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                '본 약관은 김호정(이하 "운영자")가 제공하는 볼링 점수 기록 서비스(이하 "서비스") '
-                '이용과 관련된 권리·의무 및 책임 사항을 규정함을 목적으로 합니다.',
-              ),
-              const SizedBox(height: 24),
-              _article(
-                '제1조 (정의)',
-                const [
-                  '"서비스"란 운영자가 제공하는 볼링 점수 기록·통계·클럽 관리 모바일 애플리케이션을 의미합니다.',
-                  '"회원"이란 본 약관에 동의하고 회원가입을 완료한 자를 말합니다.',
-                  '"클럽"이란 회원이 가입할 수 있는 사용자 그룹을 의미합니다.',
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+          child: DefaultTextStyle(
+            style: TextStyle(color: textPrimary, fontSize: 14, height: 1.6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Strike Log 이용약관의 주요 내용입니다.'),
+                const SizedBox(height: 16),
+                for (final item in summary) _bullet(item, textSecondary),
+                const SizedBox(height: 16),
+                const Text('전체 내용은 웹 문서에서 확인하세요.'),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    key: const Key('termsOpenFull'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    onPressed: _open,
+                    icon: const Icon(Symbols.open_in_new, size: 18),
+                    label: const Text('전체 약관 보기'),
+                  ),
+                ),
+                if (_launchFailed) ...[
+                  const SizedBox(height: 20),
+                  Text(
+                    '브라우저를 열 수 없습니다. 아래 주소를 복사해 브라우저에서 열어 주세요.',
+                    style: TextStyle(color: textSecondary, fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    _uri.toString(),
+                    key: const Key('termsUrlText'),
+                    style: TextStyle(color: textPrimary, fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const Key('termsCopyUrl'),
+                    onPressed: _copy,
+                    icon: const Icon(Symbols.content_copy, size: 18),
+                    label: const Text('주소 복사'),
+                  ),
                 ],
-              ),
-              _article(
-                '제2조 (약관의 효력 및 변경)',
-                const [
-                  '본 약관은 회원이 회원가입 시 동의함으로써 효력이 발생합니다.',
-                  '운영자는 관련 법령을 위배하지 않는 범위에서 본 약관을 변경할 수 있으며, 변경 사항은 시행 7일 전(회원에게 불리한 변경의 경우 30일 전)부터 앱 내 공지합니다.',
-                  '회원이 변경된 약관에 동의하지 않을 경우 서비스 이용을 중단하고 탈퇴할 수 있습니다.',
-                ],
-              ),
-              _article(
-                '제3조 (서비스 이용 계약 체결)',
-                const [
-                  '이용 계약은 회원이 본 약관 및 개인정보처리방침에 동의한 후 운영자가 가입을 승낙함으로써 성립합니다.',
-                  '회원은 회원가입 시 실명·정확한 정보를 제공해야 하며, 허위 정보 입력으로 발생하는 불이익은 회원이 부담합니다.',
-                ],
-              ),
-              _article(
-                '제4조 (서비스의 제공 및 변경)',
-                const [
-                  '운영자는 회원에게 다음 서비스를 제공합니다.',
-                  '  - 개인 및 시리즈 게임 점수 기록·통계',
-                  '  - 클럽 가입/관리·랭킹',
-                  '  - 푸시 알림(베스트 갱신, 배지 획득, 클럽 활동 등)',
-                  '운영자는 서비스의 품질 향상을 위해 기능을 추가·변경·중단할 수 있으며, 중요한 변경 사항은 사전 공지합니다.',
-                  '운영자는 서비스 운영을 위해 광고를 게재하거나 유료 결제(인앱 구매 등) 기능을 도입할 수 있으며, 도입 시 본 약관 및 개인정보처리방침을 갱신해 사전 안내합니다.',
-                ],
-              ),
-              _article(
-                '제5조 (회원의 의무)',
-                const [
-                  '회원은 다음 행위를 해서는 안 됩니다.',
-                  '  - 타인의 정보 도용',
-                  '  - 운영자 및 제3자의 권리·명예·신용을 침해하는 행위',
-                  '  - 서비스의 운영을 방해하거나 부정한 방법으로 이용하는 행위',
-                  '  - 자동화된 수단으로 점수·랭킹을 조작하는 행위',
-                  '회원이 본 의무를 위반할 경우 운영자는 사전 통지 없이 서비스 이용을 제한할 수 있습니다.',
-                ],
-              ),
-              _article(
-                '제6조 (회원 탈퇴 및 자격 상실)',
-                const [
-                  '회원은 언제든지 앱 내 설정 또는 운영자에게 요청하여 탈퇴할 수 있습니다.',
-                  '탈퇴 시 회원의 개인정보 및 게임 기록은 운영자의 개인정보처리방침에 따라 처리됩니다.',
-                  '회원이 본 약관을 중대하게 위반한 경우 운영자는 회원 자격을 상실시킬 수 있습니다.',
-                ],
-              ),
-              _article(
-                '제7조 (게시물의 관리)',
-                const [
-                  '회원이 입력한 닉네임·클럽명·메모 등이 다음에 해당하는 경우 운영자는 사전 통지 없이 수정·삭제할 수 있습니다.',
-                  '  - 타인의 권리·명예를 침해하는 경우',
-                  '  - 공공질서 또는 미풍양속에 위반되는 경우',
-                  '  - 법령에 위반되거나 운영 정책에 어긋나는 경우',
-                ],
-              ),
-              _article(
-                '제8조 (운영자의 면책)',
-                const [
-                  '운영자는 천재지변·전쟁·기간통신사업자의 서비스 중지 등 불가항력으로 인한 서비스 제공 불가에 대해 책임을 지지 않습니다.',
-                  '회원의 귀책 사유로 인한 손해에 대해 운영자는 책임을 지지 않습니다.',
-                  '회원 간 또는 회원과 제3자 간 분쟁에 운영자는 개입하지 않으며 손해에 대해 책임을 지지 않습니다.',
-                ],
-              ),
-              _article(
-                '제9조 (지적재산권)',
-                const [
-                  '서비스의 디자인·로고·소스코드 등 모든 지적재산권은 운영자에게 귀속됩니다.',
-                  '회원이 서비스 내에 게시한 콘텐츠의 권리는 회원에게 귀속하되, 운영자는 서비스 운영 및 홍보 목적으로 해당 콘텐츠를 무상으로 이용할 수 있습니다.',
-                ],
-              ),
-              _article(
-                '제10조 (분쟁 해결 및 준거법)',
-                const [
-                  '본 약관에 명시되지 않은 사항은 대한민국 법령 및 상관례에 따릅니다.',
-                  '서비스 이용으로 발생한 분쟁에 대해 회원과 운영자가 합의로 해결하지 못할 경우, 「민사소송법」상 관할법원에서 해결합니다.',
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                '부칙\n본 약관은 위 시행일로부터 시행됩니다.',
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
 
-  Widget _article(String title, List<String> paragraphs) {
+  Widget _bullet(String text, Color dotColor) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 22),
-      child: Column(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              height: 1.4,
+          Padding(
+            padding: const EdgeInsets.only(top: 8, right: 8),
+            child: Container(
+              width: 4,
+              height: 4,
+              decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
             ),
           ),
-          const SizedBox(height: 6),
-          ...paragraphs.map(
-            (p) => Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(p),
-            ),
-          ),
+          Expanded(child: Text(text)),
         ],
       ),
     );
