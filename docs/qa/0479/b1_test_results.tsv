@@ -1,0 +1,275 @@
+success	#171 400 EMAIL_NOT_VERIFIED면 인증 단계로 되돌리고 안내한다 (원시 예외 없음)
+success	#171 가입 요청 본문에 인증 code가 들어간다
+success	201 → "클럽이 생성되었어요" 다이얼로그, 확인 시 이전 화면으로 돌아감
+success	409 → 서버 문구를 그대로 스낵바로, 화면 유지
+success	409면 원시 예외 대신 안내 다이얼로그를 띄우고, 로그인하기로 돌아간다
+success	AC-14 오버플로 없음: en dark 320x480 ×1.3
+success	AC-14 오버플로 없음: en dark 360x640 ×1.3
+success	AC-14 오버플로 없음: en light 320x480 ×1.3
+success	AC-14 오버플로 없음: en light 360x640 ×1.3
+success	AC-14 오버플로 없음: ko dark 320x480 ×1.3
+success	AC-14 오버플로 없음: ko dark 360x640 ×1.3
+success	AC-14 오버플로 없음: ko light 320x480 ×1.3
+success	AC-14 오버플로 없음: ko light 360x640 ×1.3
+success	AC13: (회귀) 승인 성공 → 카드 사라짐 + "가입을 승인했습니다."
+success	AC14: 409 → F3 원문 + "거절하기", 카드 남음, 처리 중 표시 풀림
+success	AC15: "거절하기" → reject 1건, 카드 삭제, "가입 신청을 거절했습니다."
+success	AC15: 카드에서 이미 거절한 뒤 "거절하기"를 눌러도 중복 요청 없음
+success	AC16: 404 + 서버 문구 → 문구만, 버튼 없음
+success	AC17: 네트워크 오류 → 기본 문구, 버튼 없음
+success	AC17: 본문에 message 없음(500) → 기본 문구
+success	AC18: (회귀) 카드 [거절] 성공·실패 문구 그대로
+success	AC19: 300자 넘는 문구도 오버플로 없이 최대 4줄
+success	AC20: 409가 연달아 두 번 나도 SnackBar는 하나
+success	AdEventLog는 최근 50건만 최신순으로 보관한다
+success	AnalyticsService 개인정보 가드 backend가 없으면 no-op
+success	AnalyticsService 개인정보 가드 days_since_first는 0~7 정수만
+success	AnalyticsService 개인정보 가드 목록에 없는 이벤트·화면·사용자 속성은 보내지 않는다
+success	AnalyticsService 개인정보 가드 입력 시간 구간
+success	AnalyticsService 개인정보 가드 자유 텍스트 값은 허용 키라도 버린다
+success	AnalyticsService 개인정보 가드 허용 안 된 파라미터(이메일·닉네임·점수·ID)는 제거된다
+success	App start test
+success	App Store URL은 trackId 기반 https 링크
+success	approve (#172) AC1: 2xx → ok:true, 경로 확인
+success	approve (#172) AC1: 2xx → ok:true, 경로 확인
+success	approve (#172) AC2: 409 + F2 → ok:false, 409, isMembershipConflict, 원문 그대로
+success	approve (#172) AC2: 409 + F3 → isMembershipConflict, 원문 그대로
+success	approve (#172) AC3: message 배열 → 공백 항목 빼고 줄바꿈으로 이음
+success	approve (#172) AC3: message 배열 → 줄바꿈으로 이음
+success	approve (#172) AC4: 네트워크 오류 → statusCode·message null
+success	approve (#172) AC4: 네트워크 오류 → statusCode·message 모두 null
+success	approve (#172) AC4: 빈 문구·message 없음·Map 아님 → message null
+success	approve (#172) AC4: 빈 문자열·message 없음·Map 아님 → message null
+success	AuthInterceptor AC-A11: 비밀번호 불일치 400 → refresh·로그아웃 없음
+success	AuthInterceptor AC-A12: 로그인 401 → refresh 없음, 로그아웃 없음
+success	AuthInterceptor AC-A2: 동시 401 3건 → refresh 1회, 각 요청 1회 재시도 후 성공
+success	AuthInterceptor AC-A3: refresh 거부 → onSessionRejected(refresh_rejected), 401 전달
+success	AuthInterceptor AC-A3: 동시 3건 거부여도 강제 로그아웃 콜백은 1회
+success	AuthInterceptor AC-A4: 오프라인 → 로그아웃 없음, network 오류로 분류, 복귀 후 정상
+success	AuthInterceptor 가입 요청에는 v2 헤더를 붙이지 않는다
+success	AuthInterceptor 다른 요청이 이미 갱신했으면 refresh 없이 새 토큰으로 재시도
+success	AuthInterceptor 세션과 무관한 401 code → 그대로 전달
+success	AuthInterceptor 재시도한 요청이 또 401 → retry_401 로그아웃 (무한 루프 없음)
+success	AuthSession.refresh (F-A3) 401 → rejected, 404(옛 서버) → rejected, 500·네트워크 → transient
+success	AuthSession.refresh (F-A3) 갱신 중 로그아웃(clearAll)되면 받은 토큰을 저장하지 않는다
+success	AuthSession.refresh (F-A3) 동시 3회 호출 → 서버 1회, 새 토큰 저장
+success	AuthTokenStorage (F-A2) ver 없는 토큰은 레거시, exp 디코드
+success	BowlingApp 연결 blocked 시작 → S1, 후속 서비스 없음 (userId=null)
+success	BowlingApp 연결 blocked 시작 → S1, 후속 서비스 없음 (userId=u1)
+success	BowlingApp 연결 S1에서 복귀 시 서버 값이 내려가 있으면 정상 첫 화면 + 서비스 시작
+success	BowlingApp 연결 정상 사용 중 1시간 미만 복귀는 요청 없음, 1시간 뒤 blocked면 S1
+success	BowlingScorer - 10프레임 특수 처리 10프레임 [10,10,10] = 30점 (3연속 스트라이크)
+success	BowlingScorer - 10프레임 특수 처리 10프레임 [10,3,5] = 18점 (1구 스트라이크, 2구 3, 3구 5 - 남은 핀)
+success	BowlingScorer - 10프레임 특수 처리 10프레임 [10,5,5] = 20점 (1구 스트라이크 후 2-3구 스페어)
+success	BowlingScorer - 10프레임 특수 처리 10프레임 [4,5] = 9점 (오픈, 3구 없음)
+success	BowlingScorer - 10프레임 특수 처리 10프레임 [5,5,10] = 20점 (스페어 후 보너스 스트라이크)
+success	BowlingScorer - 10프레임 특수 처리 9프레임 스트라이크 + 10프레임 [10,5,3] 보너스 산정
+success	BowlingScorer - 헬퍼 함수 isFrameComplete - 1~9프레임 스트라이크는 즉시 완료
+success	BowlingScorer - 헬퍼 함수 isFrameComplete - 10프레임 스페어는 3투까지 필요
+success	BowlingScorer - 헬퍼 함수 isFrameComplete - 10프레임 오픈은 2투로 완료
+success	BowlingScorer - 헬퍼 함수 isSpare 10프레임은 항상 false
+success	BowlingScorer - 헬퍼 함수 isStrike 1~9프레임만 true 반환
+success	BowlingScorer - 헬퍼 함수 nextOneThrow - 다음 프레임 첫 투구
+success	BowlingScorer - 헬퍼 함수 nextTwoThrows - 두 프레임에 걸쳐 합산
+success	BowlingScorer - 헬퍼 함수 nextTwoThrows - 부족하면 null
+success	BowlingScorer.computeStats - 정확성 (이중 카운트 회귀 방지) 10프레임 [10,10,10] - 3연속 스트라이크, strikes=3
+success	BowlingScorer.computeStats - 정확성 (이중 카운트 회귀 방지) 10프레임 [10,10,5] - 1-2구 스트라이크, 3구 5, strikes=2
+success	BowlingScorer.computeStats - 정확성 (이중 카운트 회귀 방지) 10프레임 [10,3,5] - 1구 스트라이크 후 2-3 비스페어, strikes=1, spares=0
+success	BowlingScorer.computeStats - 정확성 (이중 카운트 회귀 방지) 10프레임 [10,3,7] - 1구 스트라이크 + 2-3 스페어, strikes=1, spares=1
+success	BowlingScorer.computeStats - 정확성 (이중 카운트 회귀 방지) 10프레임 [10,5,5] - 1구 스트라이크 + 2-3 스페어, strikes=1, spares=1
+success	BowlingScorer.computeStats - 정확성 (이중 카운트 회귀 방지) REGRESSION: 10프레임 [3,7,3] - 우연 합산으로 인한 spare 이중 카운트 방지
+success	BowlingScorer.computeStats - 정확성 (이중 카운트 회귀 방지) 전부 9-/ + 10프레임 [9,1,9] - spares=10, strikes=0
+success	BowlingScorer.computeStats - 정확성 (이중 카운트 회귀 방지) 전부 거터 - opens=10
+success	BowlingScorer.computeStats - 정확성 (이중 카운트 회귀 방지) 퍼펙트 게임 - strikes=12
+success	BowlingScorer.cumulativeScores - 미완성 프레임 처리 빈 게임 - 총점 0
+success	BowlingScorer.cumulativeScores - 미완성 프레임 처리 스트라이크 다음 한 투구만 입력된 경우 - 여전히 null
+success	BowlingScorer.cumulativeScores - 미완성 프레임 처리 스트라이크 직후엔 누적 점수가 아직 산정되지 않음
+success	BowlingScorer.cumulativeScores - 미완성 프레임 처리 스페어 직후엔 누적 점수가 아직 산정되지 않음
+success	BowlingScorer.cumulativeScores - 미완성 프레임 처리 오픈 프레임은 즉시 산정됨
+success	BowlingScorer.longestStrikeStreak 10프레임 [10,5,10] = 1연속 두 번이지만 longest=1
+success	BowlingScorer.longestStrikeStreak 10프레임 [5,5,10] = 1연속 (스페어 후 보너스 strike)
+success	BowlingScorer.longestStrikeStreak 1프레임 X + 2프레임 5,4 = 1연속
+success	BowlingScorer.longestStrikeStreak 8프레임 strike + 10프레임 [10,10,10] = 4연속 (9프레임 미입력은 끊지 않음)
+success	BowlingScorer.longestStrikeStreak 9프레임 X + 10프레임 [10,10,5] = 3연속
+success	BowlingScorer.longestStrikeStreak 미완성 프레임은 streak를 끊지 않음
+success	BowlingScorer.longestStrikeStreak 빈 게임 = 0
+success	BowlingScorer.longestStrikeStreak 스트라이크 없음 = 0
+success	BowlingScorer.longestStrikeStreak 터키(3연속) + 오픈 + 더블 시퀀스 = 3연속
+success	BowlingScorer.longestStrikeStreak 퍼펙트 게임 = 12연속
+success	BowlingScorer.totalScore - 표준 시나리오 스트라이크 + 오픈 (X,3,4) 17점 누적
+success	BowlingScorer.totalScore - 표준 시나리오 스페어 + 오픈 (5/,4,3) 14점 누적
+success	BowlingScorer.totalScore - 표준 시나리오 연속 스트라이크 보너스 - 더블 후 오픈 (X,X,3,4)
+success	BowlingScorer.totalScore - 표준 시나리오 전부 9-/ (모든 프레임 스페어) = 190점
+success	BowlingScorer.totalScore - 표준 시나리오 전부 거터(0) = 0점
+success	BowlingScorer.totalScore - 표준 시나리오 전부 오픈 5,4 = 90점
+success	BowlingScorer.totalScore - 표준 시나리오 퍼펙트 게임 (12 스트라이크) = 300점
+success	createRequest (AC6 회귀) 400 + message 배열 → CreationRequestFailedException(줄바꿈 문구)
+success	createRequest (AC6 회귀) 409 → CreationRequestConflictException(서버 문구)
+success	createRequest (AC6 회귀) 409 + message 없음 → 기본 문구 (#206: 즉시 생성 기준)
+success	decideVersionGate (순수 함수) android 키 없음 → allowed(invalid)
+success	decideVersionGate (순수 함수) android가 Map 아님 → allowed(invalid)
+success	decideVersionGate (순수 함수) buildNumber "-3" → allowed(invalid)
+success	decideVersionGate (순수 함수) buildNumber "" → allowed(invalid)
+success	decideVersionGate (순수 함수) buildNumber "1.0" → allowed(invalid)
+success	decideVersionGate (순수 함수) buildNumber "abc" → allowed(invalid)
+success	decideVersionGate (순수 함수) buildNumber "null" → allowed(invalid)
+success	decideVersionGate (순수 함수) current 41 < min 42 → blocked
+success	decideVersionGate (순수 함수) current 41, min 0 → allowed
+success	decideVersionGate (순수 함수) current 41, min 40 → allowed
+success	decideVersionGate (순수 함수) current 41, min 41 → allowed
+success	decideVersionGate (순수 함수) ios 키로 판정한다
+success	decideVersionGate (순수 함수) minBuild -1 → allowed(invalid)
+success	decideVersionGate (순수 함수) minBuild 42.0(double) → allowed(invalid)
+success	decideVersionGate (순수 함수) minBuild null → allowed(invalid)
+success	decideVersionGate (순수 함수) minBuild 문자열 "42" → allowed(invalid)
+success	decideVersionGate (순수 함수) 본문 null → allowed(invalid)
+success	decideVersionGate (순수 함수) 본문이 리스트 → allowed(invalid)
+success	EN 문구·현재 버전이 보이고 광고 위젯이 없다
+success	ensureFreshAccessToken (F-A5) 만료 5분 이상 남으면 호출 안 함, 임박하면 refresh
+success	F5: 버튼 있는 SnackBar는 6초 동안 보임
+success	FunnelTracker 168시간 경계: 직전은 기록, 직후는 기록 안 함
+success	FunnelTracker 7일 안 두 번째 완료에서 repeat 1번, 세 번째는 없음
+success	FunnelTracker 8일째 완료는 기록 안 하고 이후에도 판정 종료
+success	FunnelTracker 같은 계정 재로그인은 상태 유지
+success	FunnelTracker 다른 계정으로 로그인하면 퍼널 상태 초기화
+success	FunnelTracker 서버 확인 실패면 is_first=false (중복보다 누락)
+success	FunnelTracker 신규 계정(서버 0게임): 첫 게임만 is_first=true
+success	FunnelTracker 재설치한 기존 계정(서버 게임 있음): is_first=false
+success	FunnelTracker 첫 게임을 끝낸 뒤엔 서버 확인 API를 다시 호출하지 않는다
+success	GameSeries.fromJson completed_at이 null이면 isCompleted=false
+success	GameSeries.fromJson games 배열 누락 시 빈 리스트
+success	GameSeries.fromJson isReadyToComplete: game_count >= target
+success	GameSeries.fromJson 전체 필드 포함된 정상 응답 파싱
+success	iOS: App Store URL 하나만 1회 열고, 성공하면 스낵바 없음
+success	iOS: App Store URL이 비어 있으면 열기 시도 없이 스낵바
+success	iOS: App Store 열기 실패 → 스낵바, S1 유지
+success	isExcludedPath
+success	listForAdmin (#168) 401 → isUnauthorized (오류 리포트 제외 대상)
+success	listForAdmin (#168) 403(관리자 아님) → 예외, statusCode 403
+success	listForAdmin (#168) status 쿼리를 붙여 호출하고 목록 반환
+success	listForAdmin (#168) 네트워크 오류(응답 없음) → statusCode null 예외
+success	listMyRequests (#168) 200 + 목록 → 그대로 반환
+success	listMyRequests (#168) 200 + 빈 배열 → 빈 목록 (정상 0건)
+success	listMyRequests (#168) 500 → 빈 목록이 아니라 CreationRequestsLoadException
+success	listMyRequests (#168) 응답이 배열이 아니면 실패로 알림
+success	logoutRemote (F-A8, AC-A10) /auth/logout 호출, 실패·타임아웃이어도 예외 없음
+success	otpSendErrorMessage 429 쿨다운 → 서버 문구
+success	otpSendErrorMessage 503 OTP_DELIVERY_FAILED → 서버 문구 그대로, 접두어 없음
+success	otpSendErrorMessage message 없는 5xx → 분류기 기본 문구
+success	otpSendErrorMessage receiveTimeout·sendTimeout → OTP 전용 지연 문구(로그인 안내 아님)
+success	otpSendErrorMessage 결과에 원시 예외 문자열이 없다
+success	otpSentMessage delayed인데 message가 없으면 기존 문구
+success	otpSentMessage delivery=delayed → 서버 지연 문구
+success	otpSentMessage 일반 성공 → 기존 고정 문구
+success	RefreshTokenStorage (F-A1, AC-A14) 보안 저장소 읽기 실패 → null, 예외 전파 없음
+success	RefreshTokenStorage (F-A1, AC-A14) 읽기 실패 상태에서 refresh → rejected (재로그인 경로)
+success	reject·fetchPending (AC6 회귀: bool·빈 목록 반환 유지) fetchPending 목록 / 실패 시 빈 목록
+success	reject·fetchPending (AC6 회귀: bool·빈 목록 반환 유지) reject 2xx → true, 409 → false
+success	runSaveSuccessSequence (저장 성공 후 순서) 광고가 끝나기 전에 finishGame은 이미 전송되어 있다
+success	runSaveSuccessSequence (저장 성공 후 순서) 내기 방장: finishGame → 스낵바 → 광고 1회 (finishGame이 광고보다 먼저)
+success	runSaveSuccessSequence (저장 성공 후 순서) 내기 방장이지만 roomId 없음: finishGame 생략, 광고 1회
+success	runSaveSuccessSequence (저장 성공 후 순서) 내기 참여자: finishGame 없이 스낵바 → 광고 1회
+success	runSaveSuccessSequence (저장 성공 후 순서) 클럽 게임(비내기): 광고 호출 0건
+success	SeriesGame.fromJson started_at/ended_at은 옵셔널
+success	SeriesGame.fromJson UTC 시각은 로컬로 변환
+success	signup_error 400 EMAIL_NOT_VERIFIED는 notVerified, code 없는 400은 other (#171)
+success	signup_error 409는 code 유무와 관계없이 emailTaken
+success	signup_error 그 밖의 오류는 서버 메시지 또는 일반 문구 — 원시 예외 문자열 없음
+success	signup_error 응답 시간 초과는 timeout 안내
+success	signup_error 이메일 정규화
+success	URL 상수는 기준 문서(app-policies)를 가리킨다
+success	VersionGate.check (HTTP) Android/iOS가 아니면 요청 없이 allowed
+success	VersionGate.check (HTTP) blocked 응답을 받아 차단한다. URL·헤더 확인(AC-5: Authorization 없음)
+success	VersionGate.check (HTTP) HTTP 500 → allowed(error)
+success	VersionGate.check (HTTP) JSON 깨짐 → allowed(invalid)
+success	VersionGate.check (HTTP) 기본 상한은 2초
+success	VersionGate.check (HTTP) 네트워크 오류 → allowed(error), 예외 없음
+success	VersionGate.check (HTTP) 동시에 여러 번 불러도 요청은 1건
+success	VersionGate.check (HTTP) 복귀 재확인은 마지막 확인 후 1시간이 지나야 한다
+success	VersionGate.check (HTTP) 상한 초과(응답 지연) → allowed(timeout)
+success	가입하기를 빠르게 두 번 눌러도 요청은 1번만 간다
+success	계정 설정 > 약관 및 정책 > 이용약관을 누르면 약관 화면이 열린다
+success	관리자 승인 실패 사유 표시 (#172) AC10: "반려하기" → 시트를 그냥 닫으면 reject 0건, pending 유지
+success	관리자 승인 실패 사유 표시 (#172) AC11: 500 + 서버 문구 → 문구만, 버튼 없음
+success	관리자 승인 실패 사유 표시 (#172) AC12: 네트워크 오류 → "승인 실패", 버튼 없음
+success	관리자 승인 실패 사유 표시 (#172) AC19: 300자 넘는 문구도 360dp에서 오버플로 없이 최대 4줄
+success	관리자 승인 실패 사유 표시 (#172) AC20: 409가 연달아 두 번 나도 SnackBar는 하나
+success	관리자 승인 실패 사유 표시 (#172) AC8: 409 → F2 원문 + "반려하기", 카드는 대기 탭에 남음
+success	관리자 승인 실패 사유 표시 (#172) AC9: "반려하기" → 사유 시트 → 반려 탭으로, reject_reason 저장
+success	관리자 화면 (AdminCreationRequestsPage) AC10: 일반 계정이 관리자 화면에 들어오면 403이 "0건"이 아닌 오류로 보임
+success	관리자 화면 (AdminCreationRequestsPage) AC6: 대기 탭에 신청자 닉네임·이메일, 탭 숫자
+success	관리자 화면 (AdminCreationRequestsPage) AC7: 승인 → 대기에서 사라지고 승인 탭으로, 신청자 클럽 탭에 새 클럽
+success	관리자 화면 (AdminCreationRequestsPage) AC8: 반려 → 반려 탭으로, 신청자 클럽 탭은 빈 화면
+success	관리자 화면 (AdminCreationRequestsPage) AC9: 네트워크 오류 → 세 탭 모두 "–"와 네트워크 오류 표시
+success	관리자 화면 (AdminCreationRequestsPage) AC9: 대기 탭만 500 → 오류 화면 + "–", 다른 탭은 정상
+success	광고 닫힘 후 179초는 쿨다운, 180초는 표시 가능
+success	광고가 로드되지 않았으면 기다리지 않고 not_loaded로 건너뛴다
+success	권한 계약 (AC11) 신청자 화면에 다른 사용자의 대기 신청은 보이지 않음
+success	그 밖의 언어는 기본 URL을 연다
+success	그 밖의 언어는 기본 URL을 연다
+success	그 외 HTTP 실패 → "클럽 생성 실패: {서버 문구}"
+success	기기 시계가 과거로 돌아가면 쿨다운 중으로 보고 기준 시각을 재설정
+success	기존 숫자 가드 유지 (AC8) days_since_first는 여전히 0~7, error_code 범위가 섞이지 않는다
+success	두 번째 콜드 스타트부터 표시 가능
+success	둘 다 실패 → 스낵바, 앱 유지
+success	디버그 옵션: 10초 쿨다운·세션 강제 (테스트는 debug 모드)
+success	레거시 전환 (F-A5, AC-A6/A7, AC-C2) 401 expired, 409 conflict, 404(옛 서버)·오프라인 transient
+success	레거시 전환 (F-A5, AC-A6/A7, AC-C2) v2 토큰이면 전환하지 않는다
+success	레거시 전환 (F-A5, AC-A6/A7, AC-C2) 만료된 레거시 + 시작 훅 → 강제 로그아웃 1회 (AC-A7)
+success	레거시 전환 (F-A5, AC-A6/A7, AC-C2) 성공 → refresh 저장, Authorization에 레거시 토큰, 재로그인 없음
+success	문구: ko로 시작하면 한국어, 나머지는 영어
+success	백그라운드 30분 이상 후 복귀는 새 세션, 29분은 같은 세션
+success	버튼 문구는 "클럽 만들기" (승인 신청 문구 없음)
+success	브라우저를 열 수 없으면(false 반환) URL과 복사 버튼을 보여준다
+success	브라우저를 열 수 없으면(false 반환) URL과 복사 버튼을 보여준다
+success	브라우저를 열 수 없으면(예외 발생) URL과 복사 버튼을 보여준다
+success	브라우저를 열 수 없으면(예외 발생) URL과 복사 버튼을 보여준다
+success	세션 수는 재시작 후에도 유지된다(저장소 기반)
+success	소스 검사 (광고 호출 위치) ClubGameSummaryPage는 game_save 광고를 저장 성공 분기에서만 1회 호출한다
+success	소스 검사 (광고 호출 위치) GameRoomPage(대기실)는 AdsService를 참조하지 않는다
+success	소스 검사 (광고 호출 위치) lib/ 전체에 bet_start placement와 대기실 광고 코드가 없다
+success	시스템 뒤로 가기로 이전 화면에 돌아가지 않는다
+success	신청자 클럽 탭 (MyGroupsPage) AC1·AC2: 클럽 없음 + 대기 신청 → 승인 대기 화면과 카드
+success	신청자 클럽 탭 (MyGroupsPage) AC3: 다른 클럽 소속이어도 상단에 "심사 중" 카드, 취소하면 사라짐
+success	신청자 클럽 탭 (MyGroupsPage) AC4: 신청 조회 500 → 실패 배너, 복구 후 다시 시도 → 대기 화면
+success	신청자 클럽 탭 (MyGroupsPage) AC4: 클럽 있음 + 신청 조회 네트워크 오류 → 클럽 화면 + 실패 배너
+success	신청자 클럽 탭 (MyGroupsPage) AC5: 취소 후 대기 화면이 사라지고 빈 화면(클럽 만들기)으로
+success	신청자 클럽 탭 (MyGroupsPage) C7: 클럽이 없어진 뒤 새로고침하면 이전 클럽 대신 대기 화면
+success	실패 격리 (AC9) Analytics 미초기화(backend null)면 아무 일도 없다
+success	실패 격리 (AC9) backend 실패해도 예외가 새지 않고 로그는 남는다
+success	실패 격리 (AC9) sink가 던져도 AdEventLog.log는 정상 반환
+success	약관 URL 상수는 기준 문서(app-policies strike-log/terms/)를 가리킨다
+success	업데이트 → market:// 먼저, 실패하면 웹 URL
+success	예상 밖 오류 → 고정 문구, 예외 원문은 화면에 노출하지 않음
+success	요약(신고 경로·광고·클럽 체험)이 보이고 시행일·내장 조문은 없다
+success	요약이 보이고 시행일은 화면에 없다
+success	원격 설정으로 180초 미만 쿨다운을 넣어도 180초가 유지된다
+success	이름이 비어 있으면 요청하지 않는다 (회귀)
+success	조기 건너뜀 사유 (AC6) maybeShowInterstitial 조기 반환에서도 onClose는 정확히 1회
+success	조기 건너뜀 사유 (AC6) 관리자 → exempt, 미초기화 → not_initialized, 동의 없음 → no_consent
+success	조기 건너뜀 사유 (AC6) 광고 비활성·미지원 플랫폼은 기록하지 않는다
+success	조기 건너뜀 사유 (AC6) 모두 정상이면 null (정책 게이트로 진행)
+success	조기 건너뜀 사유 (AC6) 우선순위: 관리자 > 미초기화 > 동의 없음
+success	중복 없음 (AC4) 내부 로그 1건 = sink 1회 = 전송 1건
+success	지점별 전송 (AC1~AC3, AC5) #320에서 제거된 구 내기방 placement가 오면 other로 분리 집계된다
+success	지점별 전송 (AC1~AC3, AC5) 건너뜀 사유 6종이 그대로 전송된다
+success	지점별 전송 (AC1~AC3, AC5) 배너 main_tab 요청·로드·노출·실패 (latency_ms·error_domain 제거)
+success	지점별 전송 (AC1~AC3, AC5) 전면 game_save 노출 → ad_slot_impression 1건
+success	지점별 전송 (AC1~AC3, AC5) 전면 game_save·preload·배너 main_tab이 서로 섞이지 않는다
+success	지점별 전송 (AC1~AC3, AC5) 전면 preload 요청·표시 실패
+success	첫 세션에는 전면 광고를 띄우지 않는다
+success	클럽 생성·가입 확정 판정 (QA #42) 가입 신청 후 승인돼 목록에 나타나면 club_join(via=search) 1번
+success	클럽 생성·가입 확정 판정 (QA #42) 다른 계정으로 로그인하면 기준선을 새로 잡는다
+success	클럽 생성·가입 확정 판정 (QA #42) 동시에 여러 화면에서 호출해도 중복 기록하지 않는다
+success	클럽 생성·가입 확정 판정 (QA #42) 생성 신청 승인 → 내가 클럽장인 새 클럽 → club_create 1번 (파라미터 없음)
+success	클럽 생성·가입 확정 판정 (QA #42) 신청 경로를 모르면 via=other, 경로는 한 번 쓰고 지운다
+success	클럽 생성·가입 확정 판정 (QA #42) 신청 이벤트는 확정 이벤트와 다른 이름이다
+success	클럽 생성·가입 확정 판정 (QA #42) 첫 조회는 기준선만 저장 — 기존 클럽을 가입·생성으로 세지 않는다
+success	클럽 생성·가입 확정 판정 (QA #42) 클럽 이름·ID는 이벤트로 나가지 않는다
+success	한국어 기기는 #ko 앵커로 연다
+success	한국어 기기는 #ko 앵커로 연다
+success	허용값 가드 (AC7) error_code는 0~99 정수만
+success	허용값 가드 (AC7) sanitize 2차 가드도 ad_slot_* 범위를 지킨다
+success	허용값 가드 (AC7) 내부 이름(ad_impression)은 Analytics 허용 목록에 없다 (GA4 자동 이벤트와 분리)
+success	허용값 가드 (AC7) 목록 밖 문자열은 other, 자유 텍스트·ID는 전송되지 않는다
+success	허용값 가드 (AC7) 변환표에 없는 내부 이벤트는 보내지 않는다

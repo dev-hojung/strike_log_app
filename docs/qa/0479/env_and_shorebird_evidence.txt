@@ -1,0 +1,37 @@
+# Shorebird 미실행 증거 (#479 2차, 2026-12-18 12:14:50 +0900)
+## 1) Shorebird CLI 로그 파일 (최신순 5개) — ls -lt ~/Library/Application Support/shorebird/logs
+total 1424
+-rw-r--r--@ 1 khj  staff   27202 12월 15 19:13 1797329450822_shorebird.log
+-rw-r--r--@ 1 khj  staff   42333 12월 15 19:10 1797329290797_shorebird.log
+-rw-r--r--@ 1 khj  staff    2936 12월 15 19:07 1797329276310_shorebird.log
+-rw-r--r--@ 1 khj  staff   27461 12월  4 19:27 1796379898530_shorebird.log
+-rw-r--r--@ 1 khj  staff   20192 12월  4 19:13 1796379199256_shorebird.log
+## 2) 2026-12-18 00:00 이후 바뀐 ~/.shorebird 파일 수 (find -maxdepth 6 -newermt)
+       0
+## 3) Shorebird Flutter 캐시 폴더 수정 시각
+drwxr-xr-x@ 36 khj  staff  1152 12월  4 19:09:59 2026 /Users/khj/.shorebird/bin/cache/flutter/cac82be5c09930db75379e6bde624d28ea6555c5
+drwxr-xr-x@ 44 khj  staff  1408 12월  4 19:07:01 2026 /Users/khj/.shorebird/bin/cache/flutter/f869ab46a4cd881c9d7ce688d17614d530a8711f
+## 4) 공용 Flutter
+Flutter 3.41.2 • channel stable • https://github.com/flutter/flutter.git
+## 5) main 작업 트리
+2053d15f710e3bb7f6e5b518262a7e1e5de51101 #454 출시 앱(Plain Focus·Bounce Tower·Strike Log) 이용약관 필요 여부 점검
+?? docs/qa/
+?? docs/upgrade/
+?? docs/upgrade_flutter350_agp9.md
+## 6) worktree 목록
+/Users/khj/develop/services/strike_log_app       2053d15 [main]
+/Users/khj/develop/worktrees/strike_log_479      2053d15 [exp/479-flutter350-agp9]
+/Users/khj/develop/worktrees/strike_log_479_base 2053d15 (detached HEAD)
+## 7) 시험 worktree 추적 변경
+ M android/app/build.gradle
+ M android/gradle.properties
+ M android/gradle/wrapper/gradle-wrapper.properties
+ M android/settings.gradle
+ M ios/Podfile.lock
+ M pubspec.lock
+ M pubspec.yaml
+ M test/force_update_page_test.dart
+ M test/widget_test.dart
+?? android/build/
+## 8) 기준선 worktree 추적 변경 (없어야 함)
+(끝)

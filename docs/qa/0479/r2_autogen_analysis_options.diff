@@ -1,0 +1,20 @@
+diff --git a/analysis_options.yaml b/analysis_options.yaml
+index 0d29021..bf8d421 100644
+--- a/analysis_options.yaml
++++ b/analysis_options.yaml
+@@ -7,6 +7,15 @@
+ 
+ # The following line activates a set of recommended lints for Flutter apps,
+ # packages, and plugins designed to encourage good coding practices.
++analyzer:
++  exclude:
++    - build/**
++    - android/**
++    - ios/**
++    - web/**
++    - windows/**
++    - macos/**
++    - linux/**
+ include: package:flutter_lints/flutter.yaml
+ 
+ linter:

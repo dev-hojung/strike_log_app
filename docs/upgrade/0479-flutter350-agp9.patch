@@ -1,0 +1,582 @@
+diff --git a/android/app/build.gradle b/android/app/build.gradle
+index d6a88e9..783f5b6 100644
+--- a/android/app/build.gradle
++++ b/android/app/build.gradle
+@@ -1,6 +1,5 @@
+ plugins {
+     id "com.android.application"
+-    id "kotlin-android"
+     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+     id "dev.flutter.flutter-gradle-plugin"
+     id "com.google.gms.google-services"
+@@ -22,12 +21,8 @@ android {
+     compileOptions {
+         // flutter_local_notifications가 core library desugaring을 요구
+         coreLibraryDesugaringEnabled = true
+-        sourceCompatibility = JavaVersion.VERSION_11
+-        targetCompatibility = JavaVersion.VERSION_11
+-    }
+-
+-    kotlinOptions {
+-        jvmTarget = JavaVersion.VERSION_11
++        sourceCompatibility = JavaVersion.VERSION_17
++        targetCompatibility = JavaVersion.VERSION_17
+     }
+ 
+     defaultConfig {
+@@ -66,6 +61,13 @@ dependencies {
+     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
+ }
+ 
++// AGP 9 built-in Kotlin: kotlin-android 플러그인과 android.kotlinOptions 대신 사용 (#479)
++kotlin {
++    compilerOptions {
++        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
++    }
++}
++
+ flutter {
+     source = "../.."
+ }
+diff --git a/android/gradle.properties b/android/gradle.properties
+index 4147ba3..b6d960e 100644
+--- a/android/gradle.properties
++++ b/android/gradle.properties
+@@ -1,7 +1,6 @@
+ org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=2G -XX:+HeapDumpOnOutOfMemoryError
+ android.useAndroidX=true
+-android.enableJetifier=true
+-# This builtInKotlin flag was added automatically by Flutter migrator
+-android.builtInKotlin=false
+-# This newDsl flag was added automatically by Flutter migrator
+-android.newDsl=false
++# AGP 9 built-in Kotlin 사용 (#479). 이 줄을 지우면 Flutter migrator가 false로 다시 추가하므로 true로 둔다.
++android.builtInKotlin=true
++# AGP 9 새 DSL 사용 (#479). 이 줄을 지우면 Flutter migrator가 false로 다시 추가하므로 true로 둔다.
++android.newDsl=true
+diff --git a/android/gradle/wrapper/gradle-wrapper.properties b/android/gradle/wrapper/gradle-wrapper.properties
+index efdcc4a..76d4386 100644
+--- a/android/gradle/wrapper/gradle-wrapper.properties
++++ b/android/gradle/wrapper/gradle-wrapper.properties
+@@ -2,4 +2,4 @@ distributionBase=GRADLE_USER_HOME
+ distributionPath=wrapper/dists
+ zipStoreBase=GRADLE_USER_HOME
+ zipStorePath=wrapper/dists
+-distributionUrl=https\://services.gradle.org/distributions/gradle-8.11.1-all.zip
++distributionUrl=https\://services.gradle.org/distributions/gradle-9.5.0-all.zip
+diff --git a/android/settings.gradle b/android/settings.gradle
+index 264b316..360ba94 100644
+--- a/android/settings.gradle
++++ b/android/settings.gradle
+@@ -18,8 +18,8 @@ pluginManagement {
+ 
+ plugins {
+     id "dev.flutter.flutter-plugin-loader" version "1.0.0"
+-    id "com.android.application" version "8.9.1" apply false
+-    id "org.jetbrains.kotlin.android" version "2.1.0" apply false
++    id "com.android.application" version "9.3.1" apply false
++    id "org.jetbrains.kotlin.android" version "2.4.20" apply false
+     id "com.google.gms.google-services" version "4.4.2" apply false
+ }
+ 
+diff --git a/ios/Podfile.lock b/ios/Podfile.lock
+index 2e6339e..300db2d 100644
+--- a/ios/Podfile.lock
++++ b/ios/Podfile.lock
+@@ -58,7 +58,6 @@ PODS:
+   - Flutter (1.0.0)
+   - flutter_image_compress_common (1.0.0):
+     - Flutter
+-    - Mantle
+     - SDWebImage
+     - SDWebImageWebPCoder
+   - flutter_local_notifications (0.0.1):
+@@ -68,11 +67,11 @@ PODS:
+   - flutter_secure_storage_darwin (10.0.0):
+     - Flutter
+     - FlutterMacOS
+-  - Google-Mobile-Ads-SDK (11.13.0):
++  - Google-Mobile-Ads-SDK (13.13.0):
+     - GoogleUserMessagingPlatform (>= 1.1)
+-  - google_mobile_ads (5.3.1):
++  - google_mobile_ads (9.3.0):
+     - Flutter
+-    - Google-Mobile-Ads-SDK (~> 11.13.0)
++    - Google-Mobile-Ads-SDK (~> 13.13)
+     - webview_flutter_wkwebview
+   - GoogleAdsOnDeviceConversion (3.7.0):
+     - GoogleUtilities/Environment (~> 8.1)
+@@ -146,9 +145,6 @@ PODS:
+   - libwebp/sharpyuv (1.5.0)
+   - libwebp/webp (1.5.0):
+     - libwebp/sharpyuv
+-  - Mantle (2.2.0):
+-    - Mantle/extobjc (= 2.2.0)
+-  - Mantle/extobjc (2.2.0)
+   - nanopb (3.30910.0):
+     - nanopb/decode (= 3.30910.0)
+     - nanopb/encode (= 3.30910.0)
+@@ -211,7 +207,6 @@ SPEC REPOS:
+     - GoogleUserMessagingPlatform
+     - GoogleUtilities
+     - libwebp
+-    - Mantle
+     - nanopb
+     - PromisesObjC
+     - SDWebImage
+@@ -254,41 +249,40 @@ EXTERNAL SOURCES:
+     :path: ".symlinks/plugins/webview_flutter_wkwebview/darwin"
+ 
+ SPEC CHECKSUMS:
+-  app_tracking_transparency: e169b653478da7bb15a6c61209015378ca73e375
++  app_tracking_transparency: 3d84f147f67ca82d3c15355c36b1fa6b66ca7c92
+   Firebase: e3c5ab38229ae085490d02398d97b9f5374bbe6e
+-  firebase_analytics: 89ad90c424394ea4036c57f00cde2cc41e56c4fa
+-  firebase_core: 1fba45150725a3bb51e7c944bdbc32969d2a9849
+-  firebase_messaging: 9707e79db267098d8034ac0615ebdda072f01160
++  firebase_analytics: 8c7bb07ea4c4eafd8650be38d17595bfbcedcce9
++  firebase_core: 4d065e808a89f0eaa0df16660666783f9ea13d38
++  firebase_messaging: d66dd9b68ca259955678628aa4f3e4294d055790
+   FirebaseAnalytics: e9f8c369447e453da23f0455a06e4910bad10de0
+   FirebaseCore: ab948de5d99e69aeed3cd6f5ace263ce795b2559
+   FirebaseCoreInternal: 656b1c2fd5a1c5976183dc54b73deda78fb26ee3
+   FirebaseInstallations: f70a49eed611f5602f373e40974b3b01556ac217
+   FirebaseMessaging: c15f48126adbe8b4d3238a5e1fa24bab3ad3e472
+-  Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
+-  flutter_image_compress_common: ec1d45c362c9d30a3f6a0426c297f47c52007e3e
+-  flutter_local_notifications: eda81afddbf18f8589f6ec069ce593c4c6378769
+-  flutter_native_splash: df59bb2e1421aa0282cb2e95618af4dcb0c56c29
+-  flutter_secure_storage_darwin: 79a377dfb00a246ccab2c64fe79d4d78c89e0fbc
+-  Google-Mobile-Ads-SDK: 14f57f2dc33532a24db288897e26494640810407
+-  google_mobile_ads: fe0e2c1764ad95323dd0e3081d0bb2d58411f957
++  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
++  flutter_image_compress_common: 11d5dcfb36f4ded92320bfa896261813a073240e
++  flutter_local_notifications: 643a3eda1ce1c0599413ca31672536d423dee214
++  flutter_native_splash: c32d145d68aeda5502d5f543ee38c192065986cf
++  flutter_secure_storage_darwin: 46e401699982ee74142909676535e0f6a7321e58
++  Google-Mobile-Ads-SDK: 868e0a62cf09e990ce7ac0a593072857a1ba83a3
++  google_mobile_ads: b01c3081664fbaa3199582e094a5be95225511ce
+   GoogleAdsOnDeviceConversion: 41f168313b305040f4af27093d3c0af5ba46a9a3
+   GoogleAppMeasurement: f2f676480e4c97936df934aa181bc29caea46975
+   GoogleDataTransport: a24e58982ab3ba2f64d79613e027fe7f57e88539
+   GoogleUserMessagingPlatform: befe603da6501006420c206222acd449bba45a9c
+   GoogleUtilities: 7dc09b3fa9ecb5c2298b952313d14628b61b9da3
+-  image_picker_ios: 4f2f91b01abdb52842a8e277617df877e40f905b
++  image_picker_ios: e0ece4aa2a75771a7de3fa735d26d90817041326
+   libwebp: 02b23773aedb6ff1fd38cec7a77b81414c6842a8
+-  Mantle: c5aa8794a29a022dfbbfc9799af95f477a69b62d
+   nanopb: fad817b59e0457d11a5dfbde799381cd727c1275
+-  package_info_plus: c0502532a26c7662a62a356cebe2692ec5fe4ec4
+-  path_provider_foundation: 2b6b4c569c0fb62ec74538f866245ac84301af46
++  package_info_plus: af8e2ca6888548050f16fa2f1938db7b5a5df499
++  path_provider_foundation: 080d55be775b7414fd5a5ef3ac137b97b097e564
+   PromisesObjC: 752c3227f599e3467650e47ea36f433eeb10c273
+   SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
+   SDWebImageWebPCoder: 0e06e365080397465cc73a7a9b472d8a3bd0f377
+-  share_plus: 8b6f8b3447e494cca5317c8c3073de39b3600d1f
+-  shared_preferences_foundation: 5086985c1d43c5ba4d5e69a4e8083a389e2909e6
+-  url_launcher_ios: bb13df5870e8c4234ca12609d04010a21be43dfa
+-  webview_flutter_wkwebview: 29eb20d43355b48fe7d07113835b9128f84e3af4
++  share_plus: eccd7beb7cea61271aeed1800e8ccb2b952c0c7f
++  shared_preferences_foundation: 7036424c3d8ec98dfe75ff1667cb0cd531ec82bb
++  url_launcher_ios: 7a95fa5b60cc718a708b8f2966718e93db0cef1b
++  webview_flutter_wkwebview: 8ebf4fded22593026f7dbff1fbff31ea98573c8d
+ 
+ PODFILE CHECKSUM: 368fe46d1c02b7b7107516c90159f7032de28019
+ 
+diff --git a/pubspec.lock b/pubspec.lock
+index a05168f..970814b 100644
+--- a/pubspec.lock
++++ b/pubspec.lock
+@@ -85,10 +85,10 @@ packages:
+     dependency: transitive
+     description:
+       name: clock
+-      sha256: fddb70d9b5277016c77a80201021d40a2247104d9f4aa7bab7157b7e3f05b84b
++      sha256: e51d50bca3217c9a9fa2b41a30e4a38971133f5f9ec7a3d57bae095007f1d28e
+       url: "https://pub.dev"
+     source: hosted
+-    version: "1.1.2"
++    version: "1.1.3"
+   code_assets:
+     dependency: transitive
+     description:
+@@ -338,50 +338,50 @@ packages:
+     dependency: "direct main"
+     description:
+       name: flutter_image_compress
+-      sha256: "51d23be39efc2185e72e290042a0da41aed70b14ef97db362a6b5368d0523b27"
++      sha256: "98a48c05a7add6869c6838270e862124a4d571f9dd5d0cf209ed03a71b20ea84"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "2.4.0"
++    version: "2.5.1"
+   flutter_image_compress_common:
+     dependency: transitive
+     description:
+       name: flutter_image_compress_common
+-      sha256: c5c5d50c15e97dd7dc72ff96bd7077b9f791932f2076c5c5b6c43f2c88607bfb
++      sha256: "76869e4d5f3d65f3431e7edff0b2d8ad1eea68b49c6a37772fdb1ae6016da9ed"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "1.0.6"
++    version: "1.1.1"
+   flutter_image_compress_macos:
+     dependency: transitive
+     description:
+       name: flutter_image_compress_macos
+-      sha256: "20019719b71b743aba0ef874ed29c50747461e5e8438980dfa5c2031898f7337"
++      sha256: "0d2a842d2e544828fb32bda16dcfccb3149107df568898a4936d78232e486847"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "1.0.3"
++    version: "1.1.0"
+   flutter_image_compress_ohos:
+     dependency: transitive
+     description:
+       name: flutter_image_compress_ohos
+-      sha256: e76b92bbc830ee08f5b05962fc78a532011fcd2041f620b5400a593e96da3f51
++      sha256: "1491bb7bcfdf59e3b127c263c116cfbf8ed3afade6e7fa691d9622e838ed7e48"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "0.0.3"
++    version: "0.0.3+1"
+   flutter_image_compress_platform_interface:
+     dependency: transitive
+     description:
+       name: flutter_image_compress_platform_interface
+-      sha256: "579cb3947fd4309103afe6442a01ca01e1e6f93dc53bb4cbd090e8ce34a41889"
++      sha256: bbefb7967bda565004fdabdb3300dcbfb40c7ef8402675d23206e5bddc358178
+       url: "https://pub.dev"
+     source: hosted
+-    version: "1.0.5"
++    version: "1.1.0"
+   flutter_image_compress_web:
+     dependency: transitive
+     description:
+       name: flutter_image_compress_web
+-      sha256: b9b141ac7c686a2ce7bb9a98176321e1182c9074650e47bb140741a44b6f5a96
++      sha256: "91cc58e091a1e09c7683d216d579e2b964119a8527fc43b64dfdb00f1acc94ec"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "0.1.5"
++    version: "0.1.5+1"
+   flutter_launcher_icons:
+     dependency: "direct dev"
+     description:
+@@ -537,10 +537,10 @@ packages:
+     dependency: "direct main"
+     description:
+       name: google_mobile_ads
+-      sha256: "0d4a3744b5e8ed1b8be6a1b452d309f811688855a497c6113fc4400f922db603"
++      sha256: f3b900073dc0f73eaa7b5c2bee516d74deb365a9ebeff1eec9f17cc1125a8ae2
+       url: "https://pub.dev"
+     source: hosted
+-    version: "5.3.1"
++    version: "9.3.0"
+   hooks:
+     dependency: transitive
+     description:
+@@ -649,10 +649,26 @@ packages:
+     dependency: "direct main"
+     description:
+       name: intl
+-      sha256: "3df61194eb431efc39c4ceba583b95633a403f46c9fd341e550ce0bfa50e9aa5"
++      sha256: "1ca20c894b1717686a2319b8548763d812bc0aabdac580420a44c5178c57a867"
++      url: "https://pub.dev"
++    source: hosted
++    version: "0.20.3"
++  jni:
++    dependency: transitive
++    description:
++      name: jni
++      sha256: d8a582a3d24d7445b96497f9b0a02c6b12d58f3d8100135c35f5b0d4a6e8fdc6
++      url: "https://pub.dev"
++    source: hosted
++    version: "1.3.0"
++  jni_util:
++    dependency: transitive
++    description:
++      name: jni_util
++      sha256: "1ba86da04a5f2bf18fde2edb235587e70c5b0fc5bd4ba955f46b00942c3fc35f"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "0.20.2"
++    version: "1.0.0"
+   json_annotation:
+     dependency: transitive
+     description:
+@@ -693,6 +709,14 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "5.1.1"
++  listen:
++    dependency: transitive
++    description:
++      name: listen
++      sha256: "47501a08016a43fcad79252439d723f50f14f88fa7bfd8a177e0a417e5c9e1f2"
++      url: "https://pub.dev"
++    source: hosted
++    version: "1.0.1"
+   logging:
+     dependency: transitive
+     description:
+@@ -705,10 +729,10 @@ packages:
+     dependency: transitive
+     description:
+       name: matcher
+-      sha256: dc0b7dc7651697ea4ff3e69ef44b0407ea32c487a39fff6a4004fa585e901861
++      sha256: "31bd099b47c10cd1aeb55146a2d46ce0277630ecef3f7dae54ad7873f36696cd"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "0.12.19"
++    version: "0.12.20"
+   material_color_utilities:
+     dependency: transitive
+     description:
+@@ -721,18 +745,18 @@ packages:
+     dependency: "direct main"
+     description:
+       name: material_symbols_icons
+-      sha256: c62b15f2b3de98d72cbff0148812f5ef5159f05e61fc9f9a089ec2bb234df082
++      sha256: bd513edc2bc9b034108d5518c48cf5cebbb67d0653728cc452368cb27ca80bb0
+       url: "https://pub.dev"
+     source: hosted
+-    version: "4.2906.0"
++    version: "4.2960.0"
+   meta:
+     dependency: transitive
+     description:
+       name: meta
+-      sha256: "23f08335362185a5ea2ad3a4e597f1375e78bce8a040df5c600c8d3552ef2394"
++      sha256: "307249ce4ff29d58a18e97f6345f539382eb9c9c29ecda628900f31de0443dd9"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "1.17.0"
++    version: "1.19.0"
+   mime:
+     dependency: transitive
+     description:
+@@ -749,6 +773,14 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "0.17.6"
++  package_config:
++    dependency: transitive
++    description:
++      name: package_config
++      sha256: ffcf4cf3d6c0b74ac43708d9f56625506e8a68aa935abe9d267a7330f320eb5d
++      url: "https://pub.dev"
++    source: hosted
++    version: "3.0.0"
+   package_info_plus:
+     dependency: "direct main"
+     description:
+@@ -881,18 +913,18 @@ packages:
+     dependency: "direct main"
+     description:
+       name: share_plus
+-      sha256: a857d8b1479250aff6b57a51b2c02d31ca05848d441817c43f1640c885c286c0
++      sha256: db40767f130189d53f3ae8a6393c217ff4a492da1baff718a9873679c0c00224
+       url: "https://pub.dev"
+     source: hosted
+-    version: "13.1.0"
++    version: "13.3.1"
+   share_plus_platform_interface:
+     dependency: transitive
+     description:
+       name: share_plus_platform_interface
+-      sha256: "7f7ae28cf400d13f811e297ff37742dba83b79e0a6f5dce14eec0248274e6ce9"
++      sha256: "365ef7379fc22507256adda3385152942ffce08935452bc972c2e52a0bebae41"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "7.1.0"
++    version: "7.2.0"
+   shared_preferences:
+     dependency: "direct main"
+     description:
+@@ -905,10 +937,10 @@ packages:
+     dependency: transitive
+     description:
+       name: shared_preferences_android
+-      sha256: "8374d6200ab33ac99031a852eba4c8eb2170c4bf20778b3e2c9eccb45384fb41"
++      sha256: "137dedccacb394b8f470d6c9b435ffc3d33faaa6ce2949c4f54a61007d64396d"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "2.4.21"
++    version: "2.5.5"
+   shared_preferences_foundation:
+     dependency: transitive
+     description:
+@@ -982,10 +1014,10 @@ packages:
+     dependency: transitive
+     description:
+       name: stack_trace
+-      sha256: "8b27215b45d22309b5cddda1aa2b19bdfec9df0e765f2de506401c071d38d1b1"
++      sha256: "277654b3034d17ac6f9f1cb5595db011b1d5d41e8806866db28e0abaa101c490"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "1.12.1"
++    version: "1.12.2"
+   stream_channel:
+     dependency: transitive
+     description:
+@@ -1014,10 +1046,10 @@ packages:
+     dependency: transitive
+     description:
+       name: test_api
+-      sha256: "8161c84903fd860b26bfdefb7963b3f0b68fee7adea0f59ef805ecca346f0c7a"
++      sha256: "0a10344e901e5b2e63819567951cb6a06673ed6b84f40462188ff5a0c41f371f"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "0.7.10"
++    version: "0.7.14"
+   timezone:
+     dependency: transitive
+     description:
+@@ -1054,10 +1086,10 @@ packages:
+     dependency: transitive
+     description:
+       name: url_launcher_android
+-      sha256: "17bc677f0b301615530dd1d67e0a9828cafa2d0b6b6eae4cd3679b7eac4a273c"
++      sha256: b8073b1e5173d63afe1a18985a75896d72f759d3bc1817eb1ae8d26e8527cceb
+       url: "https://pub.dev"
+     source: hosted
+-    version: "6.3.30"
++    version: "6.3.35"
+   url_launcher_ios:
+     dependency: transitive
+     description:
+@@ -1142,10 +1174,10 @@ packages:
+     dependency: transitive
+     description:
+       name: vector_math
+-      sha256: d530bd74fea330e6e364cda7a85019c434070188383e1cd8d9777ee586914c5b
++      sha256: fa49e1674cb84acb900141714e6c6e1f9ae099827c24d141430ff6819db4e1bc
+       url: "https://pub.dev"
+     source: hosted
+-    version: "2.2.0"
++    version: "2.4.4"
+   vm_service:
+     dependency: transitive
+     description:
+@@ -1166,18 +1198,18 @@ packages:
+     dependency: transitive
+     description:
+       name: webview_flutter
+-      sha256: e4d3474277c5043f5f3100ed27d94ad693abfd5c602b0221c719a4497e4ba1e4
++      sha256: d53e1ccf5516f25017e3c9d44c39034db352d20fa34fe200674270242c2c5111
+       url: "https://pub.dev"
+     source: hosted
+-    version: "4.14.0"
++    version: "4.14.1"
+   webview_flutter_android:
+     dependency: transitive
+     description:
+       name: webview_flutter_android
+-      sha256: ad5182eff9a550925330cb9f0cb038eddfdd5712aba8b77aa0f0400e50f6e688
++      sha256: "4de8b3d1ff4ebe1bdb42e68a5e4f809194a3cb0117a8f495f590004f00da3964"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "4.12.0"
++    version: "4.14.1"
+   webview_flutter_platform_interface:
+     dependency: transitive
+     description:
+@@ -1227,5 +1259,5 @@ packages:
+     source: hosted
+     version: "3.1.3"
+ sdks:
+-  dart: ">=3.11.0 <4.0.0"
+-  flutter: ">=3.41.0"
++  dart: ">=3.13.0-0 <4.0.0"
++  flutter: ">=3.44.0"
+diff --git a/pubspec.yaml b/pubspec.yaml
+index e0a347c..35eabdd 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -37,7 +37,7 @@ dependencies:
+   # Use with the CupertinoIcons class for iOS style icons.
+   cupertino_icons: ^1.0.8
+   google_fonts: ^8.0.1
+-  material_symbols_icons: ^4.2906.0
++  material_symbols_icons: ^4.2960.0  # 4.2928.0부터 final IconData 대응 (Flutter 3.44+ 필수, #479)
+   flutter_svg: ^2.2.0
+   fl_chart: ^0.71.0
+   flutter_dotenv: ^6.0.0
+@@ -47,13 +47,13 @@ dependencies:
+   shared_preferences: ^2.5.4
+   socket_io_client: ^3.1.4
+   image_picker: ^1.2.1
+-  flutter_image_compress: ^2.3.0
++  flutter_image_compress: ^2.5.1  # common 1.1.x부터 AGP 9 built-in Kotlin 대응 (#479)
+   firebase_core: ^4.7.0
+   firebase_messaging: ^16.2.0
+   flutter_local_notifications: ^21.0.0
+-  share_plus: ^13.1.0
++  share_plus: ^13.3.1  # AGP 9 built-in Kotlin 대응 버전 (#479)
+   path_provider: ^2.1.5
+-  google_mobile_ads: ^5.3.0
++  google_mobile_ads: ^9.3.0  # 5.x는 Gradle 9에서 빌드 불가 (#479)
+   app_tracking_transparency: ^2.0.6
+   firebase_analytics: ^12.6.1
+   flutter_secure_storage: ^11.2.0
+@@ -98,6 +98,10 @@ flutter_native_splash:
+ 
+ # The following section is specific to Flutter packages.
+ flutter:
++  # Flutter 3.44+는 SwiftPM이 기본값. 이 앱은 CocoaPods를 유지한다(#479, 전환은 별도 결정).
++  config:
++    enable-swift-package-manager: false
++
+   # The following line ensures that the Material Icons font is
+   # included with your application, so that you can use the icons in
+   # the material Icons class.
+diff --git a/test/force_update_page_test.dart b/test/force_update_page_test.dart
+index 5c6ebb9..ef8a7c0 100644
+--- a/test/force_update_page_test.dart
++++ b/test/force_update_page_test.dart
+@@ -2,6 +2,7 @@ import 'dart:convert';
+ 
+ import 'package:flutter/material.dart';
+ import 'package:flutter_test/flutter_test.dart';
++import 'package:google_fonts/google_fonts.dart';
+ import 'package:http/http.dart' as http;
+ import 'package:http/testing.dart';
+ 
+@@ -41,6 +42,11 @@ void main() {
+       ),
+     ));
+     await tester.pumpAndSettle();
++    // Flutter 3.50+: 번들 폰트(google_fonts) 로드가 끝나면 엔진이 fontsChange를
++    // 보내고, 이때 예약된 프레임 콜백이 테스트 종료 후까지 남아 실패한다.
++    // 로드를 실제 비동기로 기다린 뒤 한 프레임 흘려보낸다. (#479)
++    await tester.runAsync(GoogleFonts.pendingFonts);
++    await tester.pump();
+   }
+ 
+   test('문구: ko로 시작하면 한국어, 나머지는 영어', () {
+diff --git a/test/widget_test.dart b/test/widget_test.dart
+index 00ab4dd..c72d269 100644
+--- a/test/widget_test.dart
++++ b/test/widget_test.dart
+@@ -2,6 +2,7 @@
+ 
+ import 'package:flutter/material.dart';
+ import 'package:flutter_test/flutter_test.dart';
++import 'package:google_fonts/google_fonts.dart';
+ 
+ import 'package:flutter_bowling/main.dart';
+ 
+@@ -17,5 +18,11 @@ void main() {
+     // 발생하므로, 지연을 흘려보내 타이머를 소진시킨다.
+     await tester.pump(const Duration(seconds: 1));
+     await tester.pumpAndSettle();
++
++    // Flutter 3.50+: 번들 폰트(google_fonts) 로드가 끝나면 엔진이 fontsChange를
++    // 보내고, 이때 예약된 프레임 콜백이 테스트 종료 후까지 남아 실패한다.
++    // 로드를 실제 비동기로 기다린 뒤 한 프레임 흘려보낸다. (#479)
++    await tester.runAsync(GoogleFonts.pendingFonts);
++    await tester.pump();
+   });
+ }

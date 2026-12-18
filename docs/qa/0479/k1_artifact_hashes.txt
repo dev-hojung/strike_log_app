@@ -1,0 +1,1 @@
+7ed403e3410a72b13ff7cb627d6a6506f18b47d458f2f6871cd6e5c00cb01f12  69542746B  k1-release.apk (settings.gradle KGP 선언 제거)

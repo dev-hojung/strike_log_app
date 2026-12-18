@@ -1,0 +1,14 @@
+4c4
+< d747834a assets/dexopt/baseline.prof
+---
+> 8b876b9f assets/dexopt/baseline.prof
+24,25c24,25
+< dd898022 classes.dex
+< e36ee56c classes2.dex
+---
+> 475686ac classes.dex
+> 3ef6120c classes2.dex
+40c40
+< 0ba0afeb kotlin/kotlin.kotlin_builtins
+---
+> df618e5c kotlin/kotlin.kotlin_builtins
