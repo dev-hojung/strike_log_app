@@ -37,7 +37,7 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   google_fonts: ^8.0.1
-  material_symbols_icons: ^4.2906.0
+  material_symbols_icons: ^4.2960.0
   flutter_svg: ^2.2.0
   fl_chart: ^0.71.0
   flutter_dotenv: ^6.0.0
